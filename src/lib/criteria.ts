@@ -6,7 +6,7 @@ import { PLOT } from "./plot";
 import type { PesticideDetail } from "./famic";
 import type { Verdict } from "./verdict";
 
-export const CRITERIA_VERSION = 3;
+export const CRITERIA_VERSION = 4;
 
 export const GOAL =
   "マンションの共用スペースにある独立した8つの区画で、区画の土の健全さを保ちつつ、万一こぼれたり飛び散ったりしても、近くの川・マンションの植栽・住民に問題が生じない農薬を選ぶこと。";
@@ -31,6 +31,7 @@ export const SOURCES: Source[] = [
   { id: "S7", title: "PPDB 5.1 Environmental fate（土壌残留性・移動性の区分）", org: "英ハートフォードシャー大学 AERU", url: "https://sitem.herts.ac.uk/aeru/ppdb/en/docs/5_1.pdf" },
   { id: "S8", title: "公園・街路樹等病害虫・雑草管理マニュアル", org: "環境省", url: "https://www.env.go.jp/press/files/jp/15754.pdf" },
   { id: "S9", title: "生活環境動植物の被害防止に係る農薬登録基準の設定について（第一次答申）", org: "環境省", url: "https://www.env.go.jp/page_00109.html" },
+  { id: "S10", title: "農薬の登録申請において提出すべき資料について（30消安第6278号）表9 生活環境動植物及び家畜に対する影響", org: "農林水産省", url: "https://www.acis.famic.go.jp/shinsei/shinkyu/6278/6278R010628.pdf" },
 ];
 
 export type Axis = {
@@ -42,10 +43,12 @@ export type Axis = {
   mid: string;
   high: string;
   note?: string;
+  /** true: 参考項目（判定区分のルールには使わない。値があれば表示し、「高」なら1段階下げる） */
+  reference?: boolean;
   sources: string[];
 };
 
-/** 4つの評価項目とリスク区分のしきい値 */
+/** 評価項目（必須3項目＋参考1項目）とリスク区分のしきい値 */
 export const AXES: Axis[] = [
   {
     key: "aquaticRiskOnSpill",
@@ -86,8 +89,9 @@ export const AXES: Axis[] = [
     low: "急性 LC50 1000超（慢性 NOEC 100超）",
     mid: "急性 LC50 10〜1000（慢性 NOEC 0.1〜100）",
     high: "急性 LC50 10未満（慢性 NOEC 0.1未満）",
-    note: "土壌微生物への影響の報告があれば detail に記載する。ミツバチ・天敵への影響は注意点に反映する",
-    sources: ["S6"],
+    note: "参考項目。日本の農薬登録ではミミズの試験は求められておらず（評価対象は水産動植物・鳥類・ミツバチ等）、値はEU等のデータにある成分に限られるため、判定区分のルールには使わない。値があれば表示し、「高」なら使用OKを条件付きOKに下げる。土壌微生物への影響の報告があれば detail に記載する。ミツバチ・天敵への影響は注意点に反映する",
+    reference: true,
+    sources: ["S6", "S9", "S10"],
   },
 ];
 
@@ -106,7 +110,7 @@ export const VERDICT_RULES: Rule[] = [
     verdict: "判定不能",
     when: [
       "製品を特定できない",
-      "4つの評価項目のうち2項目以上で、信頼できる情報が見つからない（不明）。ただし下の「低懸念の資材」は除く",
+      "必須3項目（川への影響・土壌移動性・土壌残留性）のうち2項目以上で、信頼できる情報が見つからない（不明）。ただし下の「低懸念の資材」は除く",
     ],
   },
   {
@@ -119,20 +123,21 @@ export const VERDICT_RULES: Rule[] = [
       "川への影響が「高」",
       "川への影響が「中」で、土壌移動性も「高」",
       "川への影響が「中」で、液剤を散布する使い方しかない（粒剤・塗布・誘殺など飛び散らない使い方が無い）",
-      "土壌残留性・土壌移動性・土壌生物への影響のうち「高」が2項目以上",
+      "土壌残留性と土壌移動性がどちらも「高」",
     ],
   },
   {
     verdict: "許可",
     when: [
-      "低懸念の資材（特定防除資材・微生物農薬（BT剤など）・食品や食品添加物に由来する成分）で、川への影響が「低」、4項目に「高」が無いもの。土の項目が「不明」でも、公的機関の評価書や成分の性質から速やかに分解すると説明できればよい",
-      "または、4項目すべてが「低」",
+      "低懸念の資材（特定防除資材・微生物農薬（BT剤など）・食品や食品添加物に由来する成分）で、川への影響が「低」、どの項目にも「高」が無いもの。土の項目が「不明」でも、公的機関の評価書や成分の性質から速やかに分解すると説明できればよい（登録制度でも、食品等に広く使われ安全が明らかな成分は試験成績の提出が免除される）",
+      "または、必須3項目がすべて「低」で、参考項目（土壌生物）が「高」でないもの",
     ],
   },
   {
     verdict: "条件付き許可",
     when: [
       "上のどれにも当てはまらないもの",
+      "許可の条件を満たしても、参考項目（土壌生物への影響）が「高」なら条件付き許可にする",
       "川への影響が「中」の場合は、粒剤・塗布など飛び散らない使い方に限る",
       "川への影響が「低」の液剤は、株ごとのスポット散布に限る（区画全体や植栽に向けて散布しない）",
     ],
@@ -158,7 +163,7 @@ export const SOURCE_RULES = [
 export function criteriaForPrompt(): string {
   const axes = AXES.map(
     (a, i) =>
-      `${i + 1}. ${a.name}（soilAssessment.${a.key}）: ${a.question}\n   指標: ${a.metric}\n   低: ${a.low}\n   中: ${a.mid}\n   高: ${a.high}${a.note ? `\n   ※ ${a.note}` : ""}`,
+      `${i + 1}. ${a.name}${a.reference ? "【参考項目】" : "【必須】"}（soilAssessment.${a.key}）: ${a.question}\n   指標: ${a.metric}\n   低: ${a.low}\n   中: ${a.mid}\n   高: ${a.high}${a.note ? `\n   ※ ${a.note}` : ""}`,
   ).join("\n");
   const rules = VERDICT_RULES.map((r) => `- "${r.verdict}":\n${r.when.map((w) => `  - ${w}`).join("\n")}`).join("\n");
   return `# 目的
@@ -206,8 +211,8 @@ export function hardNgReason(detail: PesticideDetail | null, v: Verdict): string
   if (sa.aquaticRiskOnSpill.level === "高") return "川への影響が「高」のため。雨水が直接川へ流れる場所では使用しません";
   if (sa.aquaticRiskOnSpill.level === "中" && sa.mobility.level === "高")
     return "川への影響が「中」で、土の中を移動しやすい（土壌移動性「高」）ため";
-  const highs = [sa.persistence, sa.mobility, sa.soilOrganisms].filter((a) => a.level === "高").length;
-  if (highs >= 2) return "土壌残留性・土壌移動性・土壌生物への影響のうち「高」が2項目以上あるため";
+  if (sa.persistence.level === "高" && sa.mobility.level === "高")
+    return "土に長く残り（土壌残留性「高」）、土の中を移動しやすい（土壌移動性「高」）ため";
   return null;
 }
 
@@ -215,7 +220,17 @@ export function hardNgReason(detail: PesticideDetail | null, v: Verdict): string
 export function applyHardRules(detail: PesticideDetail | null, v: Verdict): { verdict: Verdict; overridden: string | null } {
   if (v.verdict !== "許可" && v.verdict !== "条件付き許可") return { verdict: v, overridden: null };
   const reason = hardNgReason(detail, v);
-  if (!reason) return { verdict: v, overridden: null };
+  if (!reason) {
+    // 参考項目（土壌生物）が「高」なら、使用OKを条件付きOKに1段階下げる
+    if (v.verdict === "許可" && v.soilAssessment.soilOrganisms.level === "高") {
+      const why = "ミミズなど土の生き物への影響が大きいという報告がある（参考項目「高」）ため、条件付きOKにしています";
+      return {
+        overridden: why,
+        verdict: { ...v, verdict: "条件付き許可", summary: `${v.summary}${why}。`, reasons: [why, ...v.reasons] },
+      };
+    }
+    return { verdict: v, overridden: null };
+  }
   return {
     overridden: reason,
     verdict: {
