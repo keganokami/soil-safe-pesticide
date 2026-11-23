@@ -55,7 +55,7 @@ export default function CriteriaPage() {
               "メーカーのラベルで「水産動植物」の注意事項を確認し、有効成分の値を公的機関・専門データベースで調査",
               "しきい値に当てはめて、各項目のリスクを「低・中・高・不明」で評価",
               "判定区分のルールを上から順に当てはめて、使用OK／条件付きOK／使用NG／判定不能を決定",
-              "毒物・劇物、除草剤、くん蒸剤、川への影響「高」などは、AIの判定に関係なくプログラムで使用NGにする",
+              "毒物・劇物、除草剤、くん蒸剤、川への影響「高」などは、AIの判定に関係なくプログラムで使用NGにする（土壌生物「高」の使用OKは条件付きOKに下げる）",
             ].map((t, i) => (
               <li key={t} className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
@@ -68,12 +68,17 @@ export default function CriteriaPage() {
         </section>
 
         <section aria-labelledby="axes">
-          <h2 id="axes" className="text-lg font-bold">評価する4項目</h2>
-          <p className="mt-1 text-sm text-muted">有効成分が複数あるときは、項目ごとに最もリスクの高い成分で評価します。</p>
+          <h2 id="axes" className="text-lg font-bold">評価する項目</h2>
+          <p className="mt-1 text-sm text-muted">判定に使う必須3項目と、参考項目1つです。有効成分が複数あるときは、項目ごとに最もリスクの高い成分で評価します。</p>
           <div className="mt-3 space-y-3">
             {AXES.map((a) => (
               <article key={a.key} className="rounded-2xl border border-line bg-white p-4">
-                <h3 className="font-bold">{a.name}</h3>
+                <h3 className="flex items-center gap-2 font-bold">
+                  {a.name}
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${a.reference ? "bg-stone-100 text-stone-600" : "bg-primary/10 text-primary-strong"}`}>
+                    {a.reference ? "参考" : "必須"}
+                  </span>
+                </h3>
                 <p className="text-sm text-ink">{a.question}</p>
                 <p className="mt-2 text-xs leading-relaxed text-muted">指標: {a.metric}</p>
                 <dl className="mt-3 space-y-1.5 text-sm">

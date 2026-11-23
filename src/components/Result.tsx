@@ -145,7 +145,7 @@ export function Result({ data }: { data: VerdictFile }) {
                 ["川への影響", v.soilAssessment.aquaticRiskOnSpill],
                 ["土壌移動性", v.soilAssessment.mobility],
                 ["土壌残留性", v.soilAssessment.persistence],
-                ["土壌生物への影響", v.soilAssessment.soilOrganisms],
+                ["土壌生物への影響（参考）", v.soilAssessment.soilOrganisms],
               ] as const
             ).map(([label, a]) => (
               <li key={label}>
