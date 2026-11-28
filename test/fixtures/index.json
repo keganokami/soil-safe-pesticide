@@ -1,0 +1,65 @@
+[
+  {
+    "id": "22801",
+    "query": "サフオイル乳剤",
+    "name": "サフオイル乳剤",
+    "registrationNumber": "22801",
+    "pesticideType": "調合油乳剤",
+    "verdict": "条件付き許可",
+    "generatedAt": "2026-11-28T13:48:34.708Z"
+  },
+  {
+    "id": "24213",
+    "query": "ダニオーテフロアブル",
+    "name": "ダニオーテフロアブル",
+    "registrationNumber": "24213",
+    "pesticideType": "アシノナピル水和剤",
+    "verdict": "不可",
+    "generatedAt": "2026-11-23T13:09:54.925Z"
+  },
+  {
+    "id": "23478",
+    "query": "バスアミド微粒剤",
+    "name": "バスアミド微粒剤",
+    "registrationNumber": "23478",
+    "pesticideType": "ダゾメット粉粒剤",
+    "verdict": "不可",
+    "generatedAt": "2026-11-28T13:42:35.116Z"
+  },
+  {
+    "id": "22506",
+    "query": "ベニカXファインスプレー",
+    "name": "ベニカXファインスプレー",
+    "registrationNumber": "22506",
+    "pesticideType": "クロチアニジン・フェンプロパトリン・メパニピリム水和剤",
+    "verdict": "条件付き許可",
+    "generatedAt": "2026-11-28T13:40:50.625Z"
+  },
+  {
+    "id": "21501",
+    "query": "ベニカ水溶剤",
+    "name": "ベニカ水溶剤",
+    "registrationNumber": "21501",
+    "pesticideType": "クロチアニジン水溶剤",
+    "verdict": "不可",
+    "generatedAt": "2026-11-28T13:43:27.126Z"
+  },
+  {
+    "id": "24181",
+    "query": "ロハピ",
+    "name": "ロハピ",
+    "registrationNumber": "24181",
+    "pesticideType": "カプリン酸グリセリル乳剤",
+    "verdict": "条件付き許可",
+    "generatedAt": "2026-11-28T13:38:05.226Z"
+  },
+  {
+    "id": "4962",
+    "query": "スミチオン乳剤",
+    "name": "住化スミチオン乳剤",
+    "registrationNumber": "4962",
+    "pesticideType": "MEP乳剤",
+    "verdict": "不可",
+    "generatedAt": "2026-11-28T13:45:00.270Z"
+  }
+]
