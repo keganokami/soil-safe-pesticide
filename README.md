@@ -17,8 +17,8 @@
 農薬の**商品名**から、150cm×150cm（土の高さ約60cm）の区画で土壌の活性を損なわずに使えるかを判定し、
 結果を GitHub Pages で公開する静的サイトです。判定は **週1回の GitHub Actions** で Claude Code が生成します（API従量課金なし）。
 
-- **出力**: 判定（許可 / 条件付き許可 / 不可 / 判定不能）、土壌影響評価（残留性・移動性・土壌生物・流出時リスク）、
-  許可時は区画あたりの使用量・使い方・こぼれ対策、不可時は理由と代替案、参照URL
+- **出力**: 判定（使用OK / 条件付きOK / 使用NG / 判定不能）、土壌影響評価（残留性・移動性・土壌生物・流出時リスク）、
+  使用OK・条件付きOKのときは区画あたりの使用量・使い方・こぼれ対策、使用NGのときは理由と代替案、参照URL
 
 ## 仕組み
 
@@ -33,16 +33,20 @@ data/products.txt ──(週1 Actions: npm run generate)──▶ public/data/*.
 | パス | 役割 |
 |---|---|
 | `data/products.txt` | 判定対象の商品名リスト（`商品名` または `商品名,登録番号`） |
-| `scripts/generate.mts` | 判定JSON生成（未判定・90日以上前のものを1回最大10件） |
-| `src/lib/famic.ts` | 農薬登録情報の検索・詳細取得 |
-| `src/lib/prompt.ts` | 判定基準・調査方針（システムプロンプト） |
-| `src/lib/verdict.ts` | 判定結果の JSON スキーマ |
+| `src/domain/` | ドメイン（純粋なルールと型）。判定基準 `criteria/text.ts`（文章）・`criteria/policy.ts`（プログラムによる確認）・`criteria/version.ts`（版）、入力検査 `text.ts`・`request.ts`、公開データの契約 `published.ts` |
+| `src/application/` | ユースケースとポート。`generate-verdicts.ts`（判定の生成）、`publish-index.ts`、`issue-reply.ts`、`sanitize-verdict.ts`（出力ゲート）、`research/`（プロンプト・JSONスキーマ） |
+| `src/infrastructure/` | アダプタ。`famic.ts`（農薬登録情報の検索・詳細取得）、`claude-cli.ts`（Claude Code の起動）、ファイル入出力、GitHub Actions 出力 |
+| `src/presentation/` `src/app/` | 画面（React / Next.js） |
+| `scripts/*.mts` | 実行の入口（`generate` `build-index` `add-request` `issue-reply` `request-limit`）。依存の組み立てだけを行う |
+| `test/` | テスト（`npm test`）。`fixtures/` は凍結した判定データ |
 | `public/data/` | 生成された判定データ |
 | `.github/workflows/generate.yml` | 週1回（月曜 3:00 JST）の生成 |
 | `.github/workflows/deploy.yml` | GitHub Pages へのデプロイ |
 | `.github/workflows/request.yml` | Issue からの判定リクエスト受付（自動判定・返信） |
+| `.github/workflows/test.yml` | テスト・lint・ビルド |
 | `gas/form-to-issue.gs` | Googleフォーム → Issue 連携（Apps Script） |
-| `scripts/guard.mjs` | ハーネスの決定的チェック（入力・出力・公開ゲート） |
+| `docs/ARCHITECTURE.md` | 設計（層の構成と依存の向き） |
+| `docs/CRITERIA.md` | 判定基準の根拠と経緯 |
 
 ## 安全対策（ハーネス）
 
@@ -50,11 +54,10 @@ data/products.txt ──(週1 Actions: npm run generate)──▶ public/data/*.
 
 | 層 | 内容 | 実装 |
 |---|---|---|
-| ① 入力ゲート | URL・HTML・記号のみ・同一文字の連続・NGワード・長さを決定的に拒否。1人3件/日・全体30件/日の回数制限 | `scripts/guard.mjs` `scripts/add-request.mjs` `request.yml` |
-| ② 対象判定ゲート | 農薬登録が見つからない名前は軽量モデル（Haiku）で「実在する農薬・園芸資材か」を判定。対象外は打ち切り | `scripts/generate.mts` |
-| ③ 出力ゲート | AI出力の型・列挙値・長さ・URL（http/https のみ）・NGワードを検査し無害化。不合格は公開しない | `scripts/guard.mjs` |
-| ④ 公開ゲート | ビルド時に検査済みの判定ファイルだけから一覧を作る。壊れた/改ざんされたファイルは除外 | `scripts/build-index.mjs` |
-| ⑤ 画面 | 配信データを型検査し不正なものは表示しない。危険なリンクを無効化。描画エラーは部分的に隔離 | `src/lib/validate.ts` `ErrorBoundary` |
+| ① 入力ゲート | URL・HTML・記号のみ・同一文字の連続・NGワード・長さを決定的に拒否。1人3件/日・全体30件/日・1つのIssueで3回までの回数制限（所有者の `approved` は対象外）。フォームはメールアドレスを収集しないため人単位の制限は無く、全体30件/日。NGワード・対象外は題名と本文を消してロック | `src/domain/text.ts` `src/domain/request.ts` `scripts/add-request.mts` `scripts/request-limit.mts` `request.yml` |
+| ② 対象判定ゲート | 農薬登録が見つからない名前は軽量モデル（Haiku）で「実在する農薬・園芸資材か」を判定。対象外は打ち切り | ③ 出力ゲート | AI出力の型・列挙値・長さ・URL（http/https のみ）・NGワードを検査し無害化。不合格は公開しない | `src/application/sanitize-verdict.ts` |
+| ④ 公開ゲート | ビルド時に検査済みの判定ファイルだけから一覧を作る。壊れた/改ざんされたファイルは除外 | `src/application/publish-index.ts` `scripts/build-index.mts` |
+| ⑤ 画面 | 配信データを型検査し不正なものは表示しない。危険なリンクを無効化。描画エラーは部分的に隔離 | `src/domain/published.ts` `ErrorBoundary` |
 
 対象外と判定したリクエストは公開データに何も残さず、Issue に「対象外」ラベルを付けてクローズします。
 AI は WebSearch / WebFetch 以外のツールを使えず、空ディレクトリで実行されます。
@@ -87,7 +90,7 @@ AI は WebSearch / WebFetch 以外のツールを使えず、空ディレクト�
 
 1. ローカルで `claude setup-token` を実行し、表示されたトークンをリポジトリの Secret `CLAUDE_CODE_OAUTH_TOKEN` に登録
 2. Settings → Pages → Source を **GitHub Actions** に設定
-3. Issues で `approved` ラベルを作成（リクエスト受付を使う場合）
+3. Issues で `approved` と `上限` ラベルを作成（リクエスト受付を使う場合。`上限` は回数制限に当たったとき Actions が自動でも作る）
 4. Actions → 「判定JSONの生成」を手動実行して動作確認
 
 ## ローカル
@@ -96,6 +99,9 @@ AI は WebSearch / WebFetch 以外のツールを使えず、空ディレクト�
 npm install
 npm run generate   # ローカルの Claude Code ログインで判定を生成
 npm run dev        # http://localhost:3000
+npm test           # テスト
+npm run typecheck  # 型検査
+npm run lint       # lint
 ```
 
 ## 注意
