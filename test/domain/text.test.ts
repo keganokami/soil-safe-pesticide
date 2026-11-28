@@ -31,11 +31,21 @@ test("findNgWord catches slurs inside running text", () => {
   assert.equal(findNgWord("ニガー"), "ニガー");
 });
 
+test("findNgWord catches spaced and hiragana variants", () => {
+  for (const t of ["にがー", "ニ ガー", "あいつはニガーだ", "ニガーども"]) assert.notEqual(findNgWord(t, "output"), null, t);
+});
+
 test("findNgWord leaves ordinary pesticide words alone", () => {
-  for (const t of ["ハダニが発生", "ダニガード", "ニガウリ", "にがり", "ダニ類に効く"]) {
+  for (const t of [
+    "マンコゼブ水和剤", "ジマンダイセン", "ミニガーデン", "ミニガーベラ", "ハダニが発生", "ダニガード", "マダニガード", "ニガウリ", "にがり", "コナダニ", "ダニ類に効く",
+  ]) {
     assert.equal(findNgWord(t, "output"), null, t);
     assert.equal(findNgWord(t, "input"), null, t);
   }
+});
+
+test("a benign word does not hide a slur next to it", () => {
+  assert.notEqual(findNgWord("マンコゼブ ちんこ", "output"), null);
 });
 
 test("fixture 24213 output is not flagged", () => {

@@ -56,7 +56,7 @@ jobs:
           ACTOR: ${{ github.actor }}
           EVENT_ACTION: ${{ github.event.action }}
           EVENT_LABEL: ${{ github.event.label.name }}
-          # フォーム経由の Issue は所有者のトークンで作られるため、所有者の免除を適用しない（人単位の制限はフォーム側）
+          # フォーム経由の Issue は所有者のトークンで作られるため、所有者の免除を適用しない（フォームはメールアドレスを収集しないため、人単位の制限は無い）
           FROM_FORM: ${{ contains(github.event.issue.labels.*.name, 'フォーム経由') }}
         run: |
           SINCE=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
@@ -68,7 +68,6 @@ jobs:
 
       - name: ① 入力ゲート（商品名を取り出して検査）
         id: add
-        if: steps.limit.outputs.reason == ''
         env:
           ISSUE_BODY: ${{ github.event.issue.body }}
           ISSUE_TITLE: ${{ github.event.issue.title }}
@@ -76,16 +75,16 @@ jobs:
         run: npx tsx scripts/add-request.mts
 
       - name: 受付コメント
-        if: steps.add.outputs.query != ''
+        if: steps.limit.outputs.reason == '' && steps.add.outputs.query != ''
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ github.event.issue.number }}
         run: gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "リクエストを受け付けました。判定を始めます（数分〜十数分かかります）。"
 
       - run: npm install -g @anthropic-ai/claude-code
-        if: steps.add.outputs.query != ''
+        if: steps.limit.outputs.reason == '' && steps.add.outputs.query != ''
       - name: ②対象判定 → 判定 → ③出力ゲート
-        if: steps.add.outputs.query != ''
+        if: steps.limit.outputs.reason == '' && steps.add.outputs.query != ''
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           REQUEST_ISSUE: ${{ github.event.issue.number }}

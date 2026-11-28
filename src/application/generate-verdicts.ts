@@ -110,6 +110,13 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
         push({ status: "rejected", message: "判定結果が公開基準を満たしませんでした", rejectKind: "output_gate" });
         continue;
       }
+      // 製品を特定できず（FAMICに無く）AIも判定不能とした場合は公開しない。
+      // AI の当初の判定で見る（決定的ルールが「農薬登録が無い」として使用NGに直すと、表記ミスの入力が誤って掲載されるため）
+      if (!detail && checked.verdict.verdict === "判定不能") {
+        log.report(`- 🚫 ${e.query} (${id}): 未登録かつ判定不能のため公開しない`);
+        push({ status: "rejected", message: "製品を特定できませんでした", rejectKind: "unidentified" });
+        continue;
+      }
       // 決定的ルール（毒物・劇物、除草剤、くん蒸剤、川リスク高など）は AI の判定より優先する
       const decision = decideVerdict(detail, checked.verdict);
       if (decision.override) {

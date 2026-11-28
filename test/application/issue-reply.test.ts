@@ -59,3 +59,9 @@ test("parseRunResults drops junk", () => {
   assert.deepEqual(parseRunResults([{ query: "a", status: "failed" }, { query: 1 }, null, { query: "b", status: "nope" }]), [{ query: "a", status: "failed" }]);
   assert.deepEqual(parseRunResults({}), []);
 });
+
+test("ng_word is blocked even when a limit reason is present", () => {
+  const r = buildIssueReply({ ...base, query: "", rejectKind: "ng_word", rejectReason: "不適切な語句が含まれています", limitReason: "上限です" });
+  assert.equal(r.outcome, "blocked");
+  assert.ok(!r.body.includes("上限です"));
+});

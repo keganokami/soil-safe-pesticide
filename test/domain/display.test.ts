@@ -37,3 +37,19 @@ test("toResidentWording", () => {
   assert.equal(toResidentWording("前提を満たさないため不可："), "前提を満たさないため使用NG：");
   for (const t of ["不可欠", "不可能", "許可されている"]) assert.equal(toResidentWording(t), t);
 });
+
+test("toResidentWording phrase table", () => {
+  const table: [string, string][] = [
+    ["使用不可です", "使用NGです"],
+    ["使用許可です", "使用OKです"],
+    ["使用は不可と判定", "使用NGと判定"],
+    ["使用は許可と判定", "使用OKと判定"],
+    ["許可ではなく条件付きにしました", "使用OKではなく条件付きにしました"],
+    ["この基準では不可になります", "この基準では使用NGになります"],
+    ["この基準では許可になります", "この基準では使用OKになります"],
+    ["AIは許可としましたが", "AIは使用OKとしましたが"],
+    ["不可と判定しました", "使用NGと判定しました"],
+    ["必須ではない（不可欠でない）", "必須ではない（不可欠でない）"],
+  ];
+  for (const [from, to] of table) assert.equal(toResidentWording(from), to, from);
+});
