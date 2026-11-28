@@ -1,0 +1,143 @@
+// 判定の生成（ユースケース）。ポート経由で FAMIC・AI・保存先を使う。
+import { applyHardRules } from "../domain/criteria/policy";
+import { CRITERIA_VERSION } from "../domain/criteria/version";
+import { isFreshVerdict, isVerdictFile, type VerdictFile } from "../domain/published";
+import { checkProductName, type RejectKind } from "../domain/request";
+import type { VerdictKind } from "../domain/verdict";
+import { cleanText } from "../domain/text";
+import { collectEntries } from "./collect-entries";
+import type { RunConfig } from "./config";
+import type { AgentRunner, Clock, Logger, RegistrationRepository, RequestSource, VerdictStore } from "./ports";
+import { resolveRegistration } from "./resolve-registration";
+import { buildGateRequest, parseGateResult } from "./research/relevance-gate";
+import { buildVerdictRequest } from "./research/verdict-prompt";
+import { sanitizeVerdict } from "./sanitize-verdict";
+
+export type RunResult = {
+  query: string;
+  issue?: number;
+  status: "generated" | "skipped" | "ambiguous" | "rejected" | "failed";
+  id?: string;
+  verdict?: VerdictKind;
+  message?: string;
+  candidates?: string[];
+  rejectKind?: RejectKind;
+};
+
+export type GenerateDeps = {
+  registrations: RegistrationRepository;
+  agent: AgentRunner;
+  store: VerdictStore;
+  requests: RequestSource;
+  clock: Clock;
+  log: Logger;
+  sha1Hex: (s: string) => string;
+};
+
+export type RunSummary = { results: RunResult[]; generated: number; failed: number };
+
+const errMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): Promise<RunSummary> {
+  const { registrations, agent, store, clock, log } = deps;
+  const entries = await collectEntries(deps.requests, config);
+  const results: RunResult[] = [];
+  let generated = 0;
+  let failed = 0;
+
+  for (const e of entries) {
+    if (generated >= config.maxPerRun) {
+      log.report(`- 上限 ${config.maxPerRun} 件に達したため残りは次回`);
+      break;
+    }
+    const issue = e.req?.issue;
+    const push = (r: Omit<RunResult, "query" | "issue">) => results.push({ query: e.query, ...(issue !== undefined ? { issue } : {}), ...r });
+    // 今は ONLY に指定された商品を強制的に作り直す（FORCE は Phase 5 で接続する）
+    const forced = config.only.includes(e.query);
+
+    // ① 入力ゲート
+    const input = checkProductName(e.query);
+    if (!input.ok) {
+      log.report(`- 🚫 ${e.query}: 入力ゲートで除外（${input.reason}）`);
+      push({ status: "rejected", message: input.reason, rejectKind: input.kind });
+      continue;
+    }
+
+    let resolved;
+    try {
+      resolved = await resolveRegistration(e, registrations, deps.sha1Hex);
+    } catch (err) {
+      log.report(`- ⚠️ ${e.query}: 登録情報の取得に失敗 (${errMessage(err)})`);
+      push({ status: "failed", message: `登録情報の取得に失敗: ${errMessage(err)}` });
+      failed++;
+      continue;
+    }
+    if (resolved.kind === "ambiguous") {
+      log.report(`- ⚠️ ${e.query}: 候補が複数 → ${resolved.candidates.join(" / ")}`);
+      push({ status: "ambiguous", candidates: resolved.candidates });
+      continue;
+    }
+    const id = resolved.id;
+    const detail = resolved.kind === "found" ? resolved.detail : null;
+
+    try {
+      const prev = await store.read(id);
+      // 期限内かつ現行の判定基準で作られたものは作り直さない（基準を改定したら自動で再判定）
+      if (!forced && isVerdictFile(prev) && isFreshVerdict(prev, clock.now().getTime(), config.staleDays)) {
+        push({ status: "skipped", id, verdict: prev.verdict.verdict, message: "判定済み" });
+        continue;
+      }
+
+      // ② 対象判定ゲート（農薬登録が見つからなかったものだけ）
+      if (!detail) {
+        const g = parseGateResult(await agent.run(buildGateRequest(e.query, config.gateModel)));
+        if (g.category === "対象外") {
+          log.report(`- 🚫 ${e.query}: 対象判定ゲートで除外（${cleanText(g.reason, 200)}）`);
+          push({ status: "rejected", message: "農薬・園芸資材の商品名として確認できませんでした", rejectKind: "off_topic" });
+          continue;
+        }
+      }
+
+      log.progress(`▶ ${e.query} (${id}) を判定中…`);
+      const raw = await agent.run(buildVerdictRequest({ query: e.query, detail, req: e.req, model: config.model }));
+
+      // ③ 出力ゲート
+      const checked = sanitizeVerdict(raw, "generated");
+      if (!checked.ok) {
+        log.report(`- 🚫 ${e.query} (${id}): 出力ゲートで除外（${checked.reason}）`);
+        push({ status: "rejected", message: "判定結果が公開基準を満たしませんでした", rejectKind: "output_gate" });
+        continue;
+      }
+      // 決定的ルール（毒物・劇物、除草剤、くん蒸剤、川リスク高など）は AI の判定より優先する
+      const hard = applyHardRules(detail, checked.verdict);
+      if (hard.overridden) log.report(`- ⚖️ ${e.query} (${id}): 基準により「不可」に補正（${hard.overridden}）`);
+      const verdict = hard.verdict;
+      if (!detail && verdict.verdict === "判定不能") {
+        log.report(`- 🚫 ${e.query} (${id}): 未登録かつ判定不能のため公開しない`);
+        push({ status: "rejected", message: "製品を特定できませんでした", rejectKind: "unidentified" });
+        continue;
+      }
+
+      const out: VerdictFile = {
+        id,
+        query: e.query,
+        generatedAt: clock.now().toISOString(),
+        model: config.model,
+        criteriaVersion: CRITERIA_VERSION,
+        detail,
+        verdict,
+      };
+      await store.write(id, out);
+      log.report(`- ✅ ${e.query} (${id}): ${verdict.verdict}`);
+      push({ status: "generated", id, verdict: verdict.verdict });
+      generated++;
+    } catch (err) {
+      log.report(`- ❌ ${e.query} (${id}): ${errMessage(err)}`);
+      push({ status: "failed", id, message: errMessage(err) });
+      failed++;
+    }
+  }
+
+  log.report(`\n生成 ${generated} 件 / 失敗 ${failed} 件`);
+  return { results, generated, failed };
+}

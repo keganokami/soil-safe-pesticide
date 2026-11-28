@@ -10,9 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
     "generate": "tsx scripts/generate.mts",
-    "build-index": "node scripts/build-index.mjs",
-    "prebuild": "node scripts/build-index.mjs",
-    "predev": "node scripts/build-index.mjs"
+    "build-index": "tsx scripts/build-index.mts",
+    "prebuild": "tsx scripts/build-index.mts",
+    "predev": "tsx scripts/build-index.mts"
   },
   "dependencies": {
     "cheerio": "^1.2.0",
