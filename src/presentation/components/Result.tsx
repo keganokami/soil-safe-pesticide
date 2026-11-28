@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type { VerdictFile } from "@/domain/published";
-import type { Verdict } from "@/domain/verdict";
-import { safeHref } from "@/domain/published";
+import { CRITERIA_VERSION } from "@/domain/criteria/version";
+import { cautionsHeading, isStaleCriteria, toResidentWording } from "@/domain/display";
+import { criteriaVersionOf, safeHref, type VerdictFile } from "@/domain/published";
+import { isUsable, type Verdict } from "@/domain/verdict";
+import { formatDate } from "../format";
 import { AlertTriangle, ChevronDown, ExternalLink, ShieldAlert } from "./icons";
 import { LEVEL_STYLE, VERDICT_STYLE } from "./verdict-style";
 
@@ -18,8 +20,9 @@ function cautionsOf(v: Verdict): string[] {
 export function Result({ data }: { data: VerdictFile }) {
   const v = data.verdict;
   const s = VERDICT_STYLE[v.verdict];
-  const ok = v.verdict === "許可" || v.verdict === "条件付き許可";
-  const cautions = cautionsOf(v);
+  const ok = isUsable(v.verdict);
+  const cautions = cautionsOf(v).map(toResidentWording);
+  const version = criteriaVersionOf(data);
   // 条件付きOKの警告に出すリスク（中・高のみ、高を先に）
   const risks = (
     [
@@ -39,14 +42,22 @@ export function Result({ data }: { data: VerdictFile }) {
         <div className="flex items-start gap-3">
           <s.Icon className="mt-0.5 h-9 w-9 shrink-0" />
           <div className="min-w-0">
-            <p className="truncate text-sm opacity-90">{v.product.name}</p>
+            <p className="line-clamp-2 text-sm break-words opacity-90">{v.product.name}</p>
             <h2 id="verdict-title" className="text-2xl leading-tight font-bold">
               {s.label}
             </h2>
           </div>
         </div>
-        <Summary text={v.summary} />
+        <Summary text={toResidentWording(v.summary)} />
       </section>
+      <p className="px-1 text-xs text-muted">
+        判定日 {formatDate(data.generatedAt)}・判定基準 第{version}版
+      </p>
+      {isStaleCriteria(data) && (
+        <p role="status" className="rounded-2xl border border-line bg-stone-100 px-4 py-3 text-sm">
+          この判定は以前の判定基準（第{version}版）で作られています。現在の基準（第{CRITERIA_VERSION}版）での再判定を順次行っています。
+        </p>
+      )}
 
       {/* ── ファーストビュー: 条件付きOKのリスク警告 ── */}
       {v.verdict === "条件付き許可" && risks.length > 0 && (
@@ -88,7 +99,7 @@ export function Result({ data }: { data: VerdictFile }) {
         >
           <h3 id="cautions-title" className="flex items-center gap-2 text-lg font-bold text-caution-strong">
             <ShieldAlert className="h-5 w-5" />
-            {ok ? "使う前に必ず守ること" : "ここがポイント"}
+            {cautionsHeading(v.verdict)}
           </h3>
           <ol className="mt-3 space-y-2.5">
             {cautions.map((c, i) => (
@@ -100,9 +111,11 @@ export function Result({ data }: { data: VerdictFile }) {
               </li>
             ))}
           </ol>
-          <p className="mt-3 text-xs text-caution-strong">
-            製品ラベルの用法・用量を守り、ラベルに書かれていない作物には使わないでください。
-          </p>
+          {ok && (
+            <p className="mt-3 text-xs text-caution-strong">
+              製品ラベルの用法・用量を守り、ラベルに書かれていない作物には使わないでください。
+            </p>
+          )}
         </section>
       )}
 
@@ -169,23 +182,24 @@ export function Result({ data }: { data: VerdictFile }) {
 
         {v.reasons.length > 0 && (
           <Section title={v.verdict === "不可" ? "使用できない理由" : "判定理由"} defaultOpen={!ok}>
-            <Bullets items={v.reasons} />
+            <Bullets items={v.reasons.map(toResidentWording)} />
           </Section>
         )}
 
         {v.alternatives.length > 0 && (
           <Section title="土にやさしい代替案" defaultOpen={!ok}>
-            <Bullets items={v.alternatives} />
+            <Bullets items={v.alternatives.map(toResidentWording)} />
           </Section>
         )}
 
         <Section title="製品情報と出典">
           <dl className="space-y-1.5 text-sm">
+            <Row k="商品名" v={v.product.name} />
             <Row k="登録番号" v={v.product.registrationNumber || "なし（農薬登録なし）"} />
             <Row k="種類" v={v.product.pesticideType} />
             <Row k="有効成分" v={v.product.activeIngredients.join("、")} />
             {v.product.registrant && <Row k="登録者" v={v.product.registrant} />}
-            <Row k="判定日" v={`${new Date(data.generatedAt).toLocaleDateString("ja-JP")}（${data.model}）`} />
+            <Row k="判定日" v={`${formatDate(data.generatedAt)}（判定基準 第${version}版）`} />
           </dl>
           <ul className="mt-4 space-y-1">
             {data.detail && (
@@ -207,19 +221,37 @@ export function Result({ data }: { data: VerdictFile }) {
   );
 }
 
-/** 要約はファーストビューを圧迫しないよう3行に省略し、タップで全文 */
+/** 要約はファーストビューを圧迫しないよう3行に省略し、省略されたときだけタップで全文 */
 function Summary({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
+  const [clamped, setClamped] = useState(false);
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      if (!open) setClamped(el.scrollHeight > el.clientHeight + 1);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [text, open]);
   return (
     <div className="mt-3">
-      <p className={`text-[15px] leading-relaxed opacity-95 ${open ? "" : "line-clamp-3"}`}>{text}</p>
-      <button
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="mt-1 min-h-11 cursor-pointer text-sm font-bold underline underline-offset-2"
-      >
-        {open ? "閉じる" : "判定の要旨を全部読む"}
-      </button>
+      <p ref={ref} className={`text-[15px] leading-relaxed opacity-95 ${open ? "" : "line-clamp-3"}`}>
+        {text}
+      </p>
+      {(clamped || open) && (
+        <button
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="mt-1 min-h-11 cursor-pointer text-sm font-bold underline underline-offset-2"
+        >
+          {open ? "閉じる" : "判定の要旨を全部読む"}
+        </button>
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { isIndexEntry, isVerdictFile } from "../src/domain/published";
+import { isIndexEntry, isVerdictFile, toIndexEntry } from "../src/domain/published";
 import { sanitizeVerdict } from "../src/application/sanitize-verdict";
 import { FIXTURE_IDS, clone, loadFixture } from "./helpers";
 
@@ -53,4 +53,21 @@ test("oldest shape (no keyCautions, criteriaVersion, labelWarning) stays valid a
   const pub = sanitizeVerdict(f.verdict, "published");
   assert.ok(pub.ok);
   assert.ok(!("keyCautions" in pub.verdict));
+});
+
+test("toIndexEntry carries criteriaVersion (old data counts as 1)", () => {
+  const f = loadFixture("24213");
+  assert.equal(toIndexEntry(f.id, f, f.verdict).criteriaVersion, 4);
+  const old = clone(f);
+  delete old.criteriaVersion;
+  assert.equal(toIndexEntry(old.id, old, old.verdict).criteriaVersion, 1);
+});
+
+test("old index entries without criteriaVersion still pass isIndexEntry", () => {
+  const idx = JSON.parse(readFileSync(path.join(root, "test/fixtures/index.json"), "utf8")) as Record<string, unknown>[];
+  for (const e of idx) {
+    const { criteriaVersion, ...old } = e;
+    void criteriaVersion;
+    assert.ok(isIndexEntry(old));
+  }
 });
