@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { PesticideDetail } from "../src/domain/registration";
 import type { VerdictFile } from "../src/domain/published";
-import type { Verdict, Level, LabelWarning } from "../src/domain/verdict";
+import type { Verdict, Level, LabelWarning, AgentKind } from "../src/domain/verdict";
 
 export const FIXTURE_IDS = ["21501", "22506", "22801", "23478", "24181", "24213", "4962"] as const;
 
@@ -32,8 +32,8 @@ export function setLabelWarning(v: Verdict, lw: LabelWarning | undefined): Verdi
   return c;
 }
 
-export function setAgentKind(v: Verdict, k: string | undefined): Verdict {
-  const c = clone(v) as Verdict & { product: { agentKind?: string } };
+export function setAgentKind(v: Verdict, k: AgentKind | undefined): Verdict {
+  const c = clone(v);
   if (k === undefined) delete c.product.agentKind;
   else c.product.agentKind = k;
   return c;

@@ -3,7 +3,10 @@ import Link from "next/link";
 import {
   AXES,
   CONTACT_AGENT_GUIDE,
+  DILUTION_CAUTIONS,
   GOAL,
+  INDICATORS,
+  JUDGING_STEPS,
   PESTICIDE_KINDS,
   PESTICIDE_KINDS_NOTE,
   PREREQUISITES,
@@ -92,13 +95,8 @@ export default function CriteriaPage() {
         <section aria-labelledby="flow">
           <h2 id="flow" className="text-lg font-bold">判定の流れ</h2>
           <ol className="mt-3 space-y-2 text-sm leading-relaxed">
-            {[
-              "農林水産省の登録情報から、有効成分・適用作物・使用量・製剤毒性を取得",
-              "メーカーのラベルで「水産動植物」の注意事項を確認し、有効成分の値を公的機関・専門データベースで調査",
-              "しきい値に当てはめて、各項目のリスクを「低・中・高・不明」で評価",
-              "判定区分のルールを上から順に当てはめて、使用OK／条件付きOK／使用NG／判定不能を決定",
-              "毒物・劇物、除草剤、くん蒸剤、ラベルで「強い影響」、薄めて使う製品の川への影響「高」などは、AIの判定に関係なくプログラムで使用NGにする（土壌生物「高」の使用OKは条件付きOKに下げる）",
-            ].map((t, i) => (
+            {JUDGING_STEPS.map((t, i) => (
+
               <li key={t} className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
                   {i + 1}
@@ -147,16 +145,40 @@ export default function CriteriaPage() {
           </p>
         </section>
 
+        <section aria-labelledby="indicators">
+          <h2 id="indicators" className="text-lg font-bold">数値の見方</h2>
+          <dl className="mt-3 space-y-2">
+            {INDICATORS.map((i) => (
+              <div key={i.name} className="rounded-2xl border border-line bg-white p-4 text-sm leading-relaxed">
+                <dt className="font-bold">{i.name}</dt>
+                <dd className="mt-1">{i.plain}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
         <section aria-labelledby="rules">
           <h2 id="rules" className="text-lg font-bold">判定区分の決め方</h2>
           <p className="mt-1 text-sm text-muted">上から順に当てはめ、最初に該当した区分になります。</p>
           <ol className="mt-3 space-y-3">
             {VERDICT_RULES.map((r) => (
-              <li key={r.verdict} className="rounded-2xl border border-line bg-white p-4">
-                <VerdictChip verdict={r.verdict} />
+              <li key={r.id} className="rounded-2xl border border-line bg-white p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <VerdictChip verdict={r.verdict} />
+                  {r.scope && <strong className="text-sm">{r.scope}</strong>}
+                </div>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed">
                   {r.when.map((w) => (
-                    <li key={w}>{w}</li>
+                    <li key={w.text}>
+                      {w.text}
+                      {w.sub && (
+                        <ul className="mt-1 list-[circle] space-y-1 pl-5">
+                          {w.sub.map((t) => (
+                            <li key={t}>{t}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
                   ))}
                 </ul>
               </li>
@@ -168,6 +190,12 @@ export default function CriteriaPage() {
           <h2 id="must" className="text-lg font-bold">「必ず守ること」に必ず入れる観点</h2>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed">
             {REQUIRED_CAUTIONS.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm font-bold">薄めて使う製品では、さらに</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm leading-relaxed">
+            {DILUTION_CAUTIONS.map((t) => (
               <li key={t}>{t}</li>
             ))}
           </ul>

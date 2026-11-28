@@ -2,7 +2,7 @@
 import { isObj, isStr, isStrArr } from "../domain/guards";
 import { cleanText, findNgWord, isSafeUrl } from "../domain/text";
 import {
-  RISK_AXIS_KEYS, isLabelWarning, isLevel, isVerdictKind,
+  RISK_AXIS_KEYS, isAgentKind, isLabelWarning, isLevel, isVerdictKind,
   type Assessment, type RiskAxisKey, type Verdict,
 } from "../domain/verdict";
 
@@ -48,6 +48,8 @@ export function sanitizeVerdict(raw: unknown, mode: SanitizeMode): SanitizeResul
       pesticideType: t(p.pesticideType, 120),
       activeIngredients: arr(p.activeIngredients, 10, 120),
       isRegisteredPesticide: p.isRegisteredPesticide === true,
+      // 有効成分による分け方。不正・欠落は、生成直後なら「化学剤」（厳しい側）、公開前の再検査なら付けない
+      ...(isAgentKind(p.agentKind) ? { agentKind: p.agentKind } : mode === "generated" ? { agentKind: "化学剤" as const } : {}),
     },
     soilAssessment: {
       persistence: axis("persistence"),
