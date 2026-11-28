@@ -1,4 +1,6 @@
 export type Level = "低" | "中" | "高" | "不明";
+export const LABEL_WARNINGS = ["強い影響", "影響", "記載なし", "確認できず"] as const;
+export type LabelWarning = (typeof LABEL_WARNINGS)[number];
 
 export type Verdict = {
   verdict: "許可" | "条件付き許可" | "不可" | "判定不能";
@@ -17,7 +19,7 @@ export type Verdict = {
     persistence: { level: Level; detail: string };
     mobility: { level: Level; detail: string };
     soilOrganisms: { level: Level; detail: string };
-    aquaticRiskOnSpill: { level: Level; detail: string };
+    aquaticRiskOnSpill: { level: Level; detail: string; labelWarning?: LabelWarning };
   };
   reasons: string[];
   usage: {
@@ -80,7 +82,19 @@ export const VERDICT_JSON_SCHEMA = {
         persistence: { ...level, description: "土壌残留性" },
         mobility: { ...level, description: "土壌移動性・溶脱" },
         soilOrganisms: { ...level, description: "ミミズ・土壌微生物への影響" },
-        aquaticRiskOnSpill: { ...level, description: "区画外にこぼれた場合の水生生物等への影響" },
+        aquaticRiskOnSpill: {
+          ...level,
+          required: ["level", "detail", "labelWarning"],
+          properties: {
+            ...level.properties,
+            labelWarning: {
+              type: "string",
+              enum: [...LABEL_WARNINGS],
+              description: "製品ラベルの「水産動植物」の注意事項の区分。ラベルの文言を確認できなければ「確認できず」",
+            },
+          },
+          description: "区画外にこぼれた場合の水生生物等への影響",
+        },
       },
     },
     reasons: { ...strArr, description: "判定理由（不可の場合は特に具体的に）" },

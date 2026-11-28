@@ -1,5 +1,6 @@
 // ⑤ 画面側の検査: 配信データを信用せず、型が合わないものは表示しない
 import type { IndexEntry, VerdictFile } from "./data";
+import { LABEL_WARNINGS } from "./verdict";
 
 const VERDICTS = ["許可", "条件付き許可", "不可", "判定不能"];
 const LEVELS = ["低", "中", "高", "不明"];
@@ -42,6 +43,8 @@ export function isVerdictFile(d: unknown): d is VerdictFile {
   for (const k of ["targetCropsAndPests", "dilution", "amountForPlot", "timing", "maxApplications", "method"]) {
     if (!isStr(u[k])) return false;
   }
+  const lw = (sa.aquaticRiskOnSpill as Record<string, unknown>).labelWarning;
+  if (lw !== undefined && !(LABEL_WARNINGS as readonly string[]).includes(lw as string)) return false;
   if (!isStrArr(u.soilProtectionTips) || !isStrArr(u.spillPrevention) || !Array.isArray(v.sources)) return false;
   if (d.detail !== null && d.detail !== undefined && !(isObj(d.detail) && isStr(d.detail.url))) return false;
   return true;

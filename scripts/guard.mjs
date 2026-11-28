@@ -121,5 +121,10 @@ export function sanitizeVerdict(v) {
   if (!out.summary || !out.product.name) return { ok: false, reason: "要旨または製品名が空です" };
   const ng = findNgWord(JSON.stringify(out), "output");
   if (ng) return { ok: false, reason: `出力に不適切な語句が含まれています（${ng}）` };
+  // ラベルの水産動植物注意の区分（不正・欠落は「確認できず」）
+  const LW = ["強い影響", "影響", "記載なし", "確認できず"];
+  out.soilAssessment.aquaticRiskOnSpill.labelWarning = LW.includes(sa.aquaticRiskOnSpill.labelWarning)
+    ? sa.aquaticRiskOnSpill.labelWarning
+    : "確認できず";
   return { ok: true, verdict: out };
 }
