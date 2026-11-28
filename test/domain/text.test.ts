@@ -20,16 +20,22 @@ test("cleanText removes control characters, slices, and handles non-strings", ()
   assert.equal(cleanText(undefined, 10), "");
 });
 
-test("findNgWord does not match inside longer kana words", () => {
-  assert.equal(findNgWord("ハダニが発生", "output"), null);
-  assert.equal(findNgWord("ダニガード", "input"), null);
+test("findNgWord catches slurs inside running text", () => {
+  for (const t of ["このキチガイが", "ガイジは", "レイプされた", "セックスを", "ちんこを", "ニガーども", "クソニガー"]) {
+    assert.notEqual(findNgWord(t, "output"), null, t);
+    assert.notEqual(findNgWord(t, "input"), null, t);
+  }
+  assert.notEqual(findNgWord("おっぱいを見せて", "input"), null);
+  assert.notEqual(findNgWord("お前死ね", "input"), null);
+  assert.equal(findNgWord("fuck you", "output"), "fuck");
+  assert.equal(findNgWord("ニガー"), "ニガー");
 });
 
-test("findNgWord still catches real words", () => {
-  assert.equal(findNgWord("ニガー"), "ニガー");
-  assert.equal(findNgWord("にがー"), "ニガー");
-  assert.notEqual(findNgWord("お前死ね"), null);
-  assert.equal(findNgWord("fuck you", "output"), "fuck");
+test("findNgWord leaves ordinary pesticide words alone", () => {
+  for (const t of ["ハダニが発生", "ダニガード", "ニガウリ", "にがり", "ダニ類に効く"]) {
+    assert.equal(findNgWord(t, "output"), null, t);
+    assert.equal(findNgWord(t, "input"), null, t);
+  }
 });
 
 test("fixture 24213 output is not flagged", () => {

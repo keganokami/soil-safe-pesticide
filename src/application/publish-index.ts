@@ -1,10 +1,9 @@
 // 公開ゲート: 判定ファイルを検査し、合格したものだけで index.json を作る。
+import { isObj, isPositiveInt } from "../domain/guards";
 import type { PesticideDetail } from "../domain/registration";
 import { ID_RE, toIndexEntry, type IndexEntry } from "../domain/published";
 import type { VerdictStore } from "./ports";
 import { sanitizeVerdict } from "./sanitize-verdict";
-
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** rewrite: 無害化済みの判定でファイルを上書きし、不合格ファイルを削除する（CI のビルド用） */
 export async function publishIndex(
@@ -30,7 +29,7 @@ export async function publishIndex(
           {
             query: data.query,
             generatedAt: data.generatedAt,
-            criteriaVersion: typeof data.criteriaVersion === "number" ? data.criteriaVersion : undefined,
+            criteriaVersion: isPositiveInt(data.criteriaVersion) ? data.criteriaVersion : undefined,
             detail,
           },
           checked.verdict,

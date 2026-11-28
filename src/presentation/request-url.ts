@@ -1,3 +1,5 @@
+import { TITLE_PREFIX } from "../domain/request";
+
 const REPO_URL = process.env.NEXT_PUBLIC_REPO_URL ?? "";
 // Googleフォーム（GitHubアカウント不要）。未設定なら GitHub Issue にフォールバック
 const FORM_URL = process.env.NEXT_PUBLIC_REQUEST_FORM_URL ?? "";
@@ -11,6 +13,6 @@ export function requestUrl(query: string): string | null {
     u.searchParams.set(FORM_NAME_ENTRY, query);
     return u.toString();
   }
-  if (REPO_URL) return `${REPO_URL}/issues/new?template=request.yml&title=${encodeURIComponent(`判定リクエスト: ${query}`)}`;
+  if (REPO_URL) return `${REPO_URL}/issues/new?template=request.yml&title=${encodeURIComponent(`${TITLE_PREFIX}${query}`)}`;
   return null;
 }

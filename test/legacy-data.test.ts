@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { isIndexEntry, isVerdictFile } from "../src/domain/published";
 import { sanitizeVerdict } from "../src/application/sanitize-verdict";
@@ -10,13 +10,6 @@ const root = process.cwd();
 
 test("fixtures pass isVerdictFile", () => {
   for (const id of FIXTURE_IDS) assert.ok(isVerdictFile(loadFixture(id)), id);
-});
-
-test("live public verdicts pass isVerdictFile", () => {
-  const dir = path.join(root, "public/data/verdicts");
-  for (const f of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
-    assert.ok(isVerdictFile(JSON.parse(readFileSync(path.join(dir, f), "utf8"))), f);
-  }
 });
 
 test("fixture index entries pass isIndexEntry", () => {

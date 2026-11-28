@@ -81,9 +81,10 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
     const detail = resolved.kind === "found" ? resolved.detail : null;
 
     try {
-      const prev = await store.read(id);
+      // 強制のときは既存ファイルを読まない（壊れていても作り直せるように）。読めない・壊れている場合は期限切れ扱い
+      const prev = forced ? null : await store.read(id).catch(() => null);
       // 期限内かつ現行の判定基準で作られたものは作り直さない（基準を改定したら自動で再判定）
-      if (!forced && isVerdictFile(prev) && isFreshVerdict(prev, clock.now().getTime(), config.staleDays)) {
+      if (isVerdictFile(prev) && isFreshVerdict(prev, clock.now().getTime(), config.staleDays)) {
         push({ status: "skipped", id, verdict: prev.verdict.verdict, message: "判定済み" });
         continue;
       }

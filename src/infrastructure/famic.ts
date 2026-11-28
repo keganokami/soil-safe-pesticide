@@ -1,5 +1,5 @@
 import * as cheerio from "cheerio";
-import { normalizeName, type Candidate, type PesticideDetail } from "../domain/registration";
+import { REGISTRATION_NUMBER_RE, normalizeName, type Candidate, type PesticideDetail } from "../domain/registration";
 import type { RegistrationRepository } from "../application/ports";
 
 /**
@@ -108,7 +108,7 @@ async function searchOnce(name: string): Promise<Candidate[]> {
 
 /** 登録番号から詳細（基本情報・成分・適用表）を取得 */
 export async function getDetail(registrationNumber: string): Promise<PesticideDetail> {
-  if (!/^\d{1,6}$/.test(registrationNumber)) throw new Error("登録番号が不正です");
+  if (!REGISTRATION_NUMBER_RE.test(registrationNumber)) throw new Error("登録番号が不正です");
   const url = `${FAMIC_BASE}/agricultural-chemicals/details/${registrationNumber}`;
   const res = await get(url, new CookieJar());
   if (!res.ok) throw new Error(`FAMIC detail: HTTP ${res.status}`);

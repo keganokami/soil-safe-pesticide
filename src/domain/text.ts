@@ -33,30 +33,25 @@ const NG_INPUT = [
   ...NG_OUTPUT,
   "死ね", "殺す", "殺害", "爆破", "テロ", "自殺", "おっぱい", "覚醒剤", "大麻", "麻薬", "毒殺", "サリン", "爆弾",
 ];
-const normalizeForNg = (s: string): string =>
-  s.normalize("NFKC").toLowerCase().replace(/[\s・._\-ー~〜*]/g, "")
-    .replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60)); // ひら→カナ
-const KANA_ONLY = /^[\p{Script=Katakana}\p{Script=Hiragana}]+$/u;
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-type NgEntry = { word: string; norm: string; kanaRe: RegExp | null };
-
-// かなだけの語は、前後にかなが続く場合（「ダニガード」の中の「ニガ」など）を除いて一致させる
-const prep = (list: string[]): NgEntry[] =>
-  list.map((word) => {
-    const norm = normalizeForNg(word);
-    const kanaRe = KANA_ONLY.test(norm)
-      ? new RegExp(`(?<![\\p{Script=Katakana}\\p{Script=Hiragana}])${escapeRe(norm)}(?![\\p{Script=Katakana}\\p{Script=Hiragana}])`, "u")
-      : null;
-    return { word, norm, kanaRe };
-  });
-const NG_SETS = { input: prep(NG_INPUT), output: prep(NG_OUTPUT) };
-
 export type NgMode = "input" | "output";
 
-/** NGワードを含むか（含む場合はその語を返す） */
+/** ひらがな→カタカナ（「ろはぴ」でも「ロハピ」に当たるように） */
+export const toKatakana = (s: string): string => s.replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
+
+const normalizeForNg = (s: string): string => toKatakana(s.normalize("NFKC").toLowerCase().replace(/[\s・._\-ー~〜*]/g, ""));
+const prep = (list: string[]): [string, string][] => list.map((w) => [w, normalizeForNg(w)]);
+const NG_SETS = { input: prep(NG_INPUT), output: prep(NG_OUTPUT) };
+
+// 「ー」を取り除くと「ダニガード」の中の「ニガ」に当たってしまうため、この語だけは「ー」を残し、
+// 別の語（ダニ…）の一部になる場合を除いて判定する。
+const NIGGER = "ニガー";
+const NIGGER_RE = /(?<!ダ)ニガー/;
+
+/** NGワードを含むか（含む場合はその語を返す）。基本は正規化後の部分一致 */
 export function findNgWord(text: unknown, mode: NgMode = "input"): string | null {
-  const t = normalizeForNg(String(text ?? ""));
-  const hit = NG_SETS[mode].find((w) => w.norm && (w.kanaRe ? w.kanaRe.test(t) : t.includes(w.norm)));
-  return hit ? hit.word : null;
+  const raw = String(text ?? "");
+  const t = normalizeForNg(raw);
+  const nfkc = raw.normalize("NFKC");
+  const hit = NG_SETS[mode].find(([word, norm]) => (word === NIGGER ? NIGGER_RE.test(nfkc) : norm && t.includes(norm)));
+  return hit ? hit[0] : null;
 }

@@ -32,7 +32,7 @@ const ALLOWED_PACKAGES: Record<Layer, RegExp[]> = {
 
 const TEXT_BANS: Partial<Record<Layer, RegExp>> = {
   domain: /\bprocess\.|\bwindow\.|\bdocument\.|\bfetch\(|\bconsole\./,
-  application: /\bprocess\.|\bfetch\(|\bconsole\./,
+  application: /\bprocess\.|\bfetch\(|\bconsole\.|\bnew Date\(|\bDate\.now\b/,
 };
 
 const EXT = /\.(ts|tsx|mts|mjs)$/;
@@ -49,13 +49,20 @@ function walk(dir: string): string[] {
   return out;
 }
 
-function specifiers(src: string): string[] {
-  const res = [
+/** import/export from・import()・require()・import x = require() の指定先を取り出す。dynamic はリテラル以外を null で返す */
+export function extractSpecifiers(src: string): (string | null)[] {
+  const out: (string | null)[] = [];
+  const literal = [
     /\bfrom\s*["']([^"']+)["']/g,
     /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
     /^\s*import\s+["']([^"']+)["']/gm,
+    /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g,
   ];
-  return res.flatMap((re) => [...src.matchAll(re)].map((m) => m[1]));
+  for (const re of literal) for (const m of src.matchAll(re)) out.push(m[1]);
+  // リテラルでない動的 import / require（テンプレート文字列・変数）は検査できないので null
+  const dynamic = /\b(?:import|require)\s*\(\s*(?!["'][^"'`]*["']\s*\))/g;
+  for (const _ of src.matchAll(dynamic)) out.push(null);
+  return out;
 }
 
 function layerOf(abs: string): Layer | null {
@@ -71,7 +78,15 @@ for (const layer of Object.keys(LAYER_DIRS) as Layer[]) {
     const errors: string[] = [];
     for (const file of LAYER_DIRS[layer].flatMap(walk)) {
       const src = readFileSync(path.join(ROOT, file), "utf8");
-      for (const spec of specifiers(src)) {
+      for (const spec of extractSpecifiers(src)) {
+        if (spec === null) {
+          errors.push(`${file}: non-literal dynamic import/require`);
+          continue;
+        }
+        if (spec.startsWith("@/") && layer !== "presentation") {
+          errors.push(`${file} → ${spec} (@/ alias is only for presentation)`);
+          continue;
+        }
         if (spec.startsWith(".") || spec.startsWith("@/")) {
           const abs = spec.startsWith(".") ? path.resolve(path.dirname(path.join(ROOT, file)), spec) : path.join(ROOT, "src", spec.slice(2));
           const target = layerOf(abs);
@@ -91,4 +106,27 @@ for (const layer of Object.keys(LAYER_DIRS) as Layer[]) {
 test("legacy folders are gone", () => {
   assert.equal(existsSync(path.join(ROOT, "src/lib")), false);
   assert.equal(existsSync(path.join(ROOT, "src/components")), false);
+});
+
+test("src has only known layer folders", () => {
+  const known = new Set(["domain", "application", "infrastructure", "presentation", "app"]);
+  const extra = readdirSync(path.join(ROOT, "src")).filter((n) => !known.has(n));
+  assert.deepEqual(extra, []);
+});
+
+test("specifier extractor", () => {
+  const src = [
+    'import a from "./a";',
+    'export { b } from "../b";',
+    'import "./side";',
+    'const c = await import("./c");',
+    'const d = require("node:fs");',
+    'import e = require("./e");',
+    "const f = await import(`./x/${name}`);",
+    "const g = await import(name);",
+    "const h = require(path);",
+  ].join("\n");
+  const got = extractSpecifiers(src);
+  for (const s of ["./a", "../b", "./side", "./c", "node:fs", "./e"]) assert.ok(got.includes(s), s);
+  assert.equal(got.filter((s) => s === null).length, 3);
 });
