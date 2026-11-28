@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkProductName, intakeIssue } from "../../src/domain/request";
+import { checkProductName, intakeIssue, requestLimitReason, type LimitInput } from "../../src/domain/request";
 import { normalizeName } from "../../src/domain/registration";
 
 const body = (name: string, extra = "") =>
@@ -58,4 +58,21 @@ test("checkProductName cases", () => {
 test("checkProductName rejects full-width angle brackets", () => {
   const r = checkProductName("＜b＞ロハピ");
   assert.ok(!r.ok && r.kind === "invalid_input");
+});
+
+const lim: LimitInput = {
+  totalToday: 1, mineToday: 1, runsOnIssue: 0, fromForm: false, author: "someone", owner: "owner", ownerApproved: false,
+  limits: { perUserPerDay: 3, totalPerDay: 30, runsPerIssue: 3 },
+};
+
+test("requestLimitReason", () => {
+  assert.equal(requestLimitReason(lim), null);
+  assert.equal(requestLimitReason({ ...lim, ownerApproved: true, runsOnIssue: 9, totalToday: 99, mineToday: 99 }), null);
+  assert.ok(requestLimitReason({ ...lim, runsOnIssue: 3 })?.includes("3回"));
+  assert.equal(requestLimitReason({ ...lim, fromForm: true, mineToday: 99 }), null);
+  assert.equal(requestLimitReason({ ...lim, author: "owner", mineToday: 99, totalToday: 99, runsOnIssue: 9 }), null);
+  assert.notEqual(requestLimitReason({ ...lim, totalToday: 31 }), null);
+  assert.equal(requestLimitReason({ ...lim, totalToday: 30 }), null);
+  assert.notEqual(requestLimitReason({ ...lim, mineToday: 4 }), null);
+  assert.notEqual(requestLimitReason({ ...lim, author: "owner", fromForm: true, totalToday: 31 }), null);
 });

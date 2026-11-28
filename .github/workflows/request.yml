@@ -26,6 +26,7 @@ concurrency:
 env:
   PER_USER_PER_DAY: "3"   # 1人あたり24時間の上限（リポジトリ所有者は対象外）
   TOTAL_PER_DAY: "30"     # 全体の24時間の上限
+  RUNS_PER_ISSUE: "3"     # 1つの Issue で判定できる回数（受付コメントの数で数える。所有者の approved は対象外）
 
 jobs:
   judge:
@@ -49,30 +50,21 @@ jobs:
         id: limit
         env:
           GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
           AUTHOR: ${{ github.event.issue.user.login }}
           OWNER: ${{ github.repository_owner }}
+          ACTOR: ${{ github.actor }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
           # フォーム経由の Issue は所有者のトークンで作られるため、所有者の免除を適用しない（人単位の制限はフォーム側）
           FROM_FORM: ${{ contains(github.event.issue.labels.*.name, 'フォーム経由') }}
         run: |
           SINCE=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
           TOTAL=$(gh issue list -R "$GITHUB_REPOSITORY" --label 判定リクエスト --state all --search "created:>=$SINCE" --limit 200 --json number -q 'length')
           MINE=$(gh issue list -R "$GITHUB_REPOSITORY" --label 判定リクエスト --state all --author "$AUTHOR" --search "created:>=$SINCE" --limit 200 --json number -q 'length')
-          echo "total=$TOTAL mine=$MINE from_form=$FROM_FORM"
-          EXEMPT=false
-          [ "$AUTHOR" = "$OWNER" ] && [ "$FROM_FORM" != "true" ] && EXEMPT=true
-          if [ "$EXEMPT" = "true" ]; then exit 0; fi
-          if [ "$FROM_FORM" != "true" ] && [ "$MINE" -gt "$PER_USER_PER_DAY" ]; then
-            echo "reason=1人あたりの1日の上限（${PER_USER_PER_DAY}件）を超えました。時間をおいてお試しください" >> "$GITHUB_OUTPUT"
-          elif [ "$TOTAL" -gt "$TOTAL_PER_DAY" ]; then
-            echo "reason=本日の受付上限に達しました。時間をおいてお試しください" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: 受付コメント
-        if: steps.limit.outputs.reason == ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE: ${{ github.event.issue.number }}
-        run: gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "リクエストを受け付けました。判定を始めます（数分〜十数分かかります）。"
+          ACKS=$(gh issue view "$ISSUE" -R "$GITHUB_REPOSITORY" --json comments -q '[.comments[] | select((.author.login | startswith("github-actions")) and (.body | startswith("リクエストを受け付けました")))] | length')
+          export TOTAL MINE ACKS
+          npx tsx scripts/request-limit.mts
 
       - name: ① 入力ゲート（商品名を取り出して検査）
         id: add
@@ -83,13 +75,20 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: npx tsx scripts/add-request.mts
 
+      - name: 受付コメント
+        if: steps.add.outputs.query != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "リクエストを受け付けました。判定を始めます（数分〜十数分かかります）。"
+
       - run: npm install -g @anthropic-ai/claude-code
         if: steps.add.outputs.query != ''
       - name: ②対象判定 → 判定 → ③出力ゲート
         if: steps.add.outputs.query != ''
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          ONLY: ${{ steps.add.outputs.query }}
+          REQUEST_ISSUE: ${{ github.event.issue.number }}
           MAX_PER_RUN: "1"
           RESULT_FILE: ${{ runner.temp }}/result.json
         run: npm run generate || true
@@ -99,7 +98,10 @@ jobs:
         if: always()
         env:
           QUERY: ${{ steps.add.outputs.query }}
-          REJECT_REASON: ${{ steps.limit.outputs.reason || steps.add.outputs.reject_reason }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          LIMIT_REASON: ${{ steps.limit.outputs.reason }}
+          REJECT_REASON: ${{ steps.add.outputs.reject_reason }}
+          REJECT_KIND: ${{ steps.add.outputs.reject_kind }}
           RESULT_FILE: ${{ runner.temp }}/result.json
           SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: npx tsx scripts/issue-reply.mts
@@ -132,11 +134,19 @@ jobs:
           [ -f reply.md ] && gh issue comment "$ISSUE" -R "$R" --body-file reply.md
           case "$OUTCOME" in
             published)
-              gh issue edit "$ISSUE" -R "$R" --remove-label 要確認 || true
+              gh issue edit "$ISSUE" -R "$R" --remove-label 要確認 --remove-label 上限 || true
               gh issue close "$ISSUE" -R "$R" --reason completed ;;
             rejected)
               gh issue edit "$ISSUE" -R "$R" --add-label 対象外 --remove-label 要確認 || true
               gh issue close "$ISSUE" -R "$R" --reason "not planned" ;;
+            blocked)
+              gh issue edit "$ISSUE" -R "$R" --add-label 対象外 --remove-label 要確認 || true
+              gh api -X PATCH "repos/$R/issues/$ISSUE" -f title="対象外のリクエスト" -f body="" > /dev/null
+              gh issue close "$ISSUE" -R "$R" --reason "not planned"
+              gh issue lock "$ISSUE" -R "$R" --reason off_topic || true ;;
+            limited)
+              gh label create 上限 -R "$R" --color d4c5f9 --description "回数制限で保留中" --force > /dev/null 2>&1 || true
+              gh issue edit "$ISSUE" -R "$R" --add-label 上限 ;;
             *)
               gh issue edit "$ISSUE" -R "$R" --add-label 要確認 ;;
           esac

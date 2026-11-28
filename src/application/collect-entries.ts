@@ -3,8 +3,17 @@ import type { RequestInfo } from "../domain/request";
 import type { RequestSource } from "./ports";
 import type { Entry } from "./resolve-registration";
 
-/** products.txt と data/requests の依頼をまとめ、重複を除く。only があればその商品名だけ */
-export async function collectEntries(src: RequestSource, cfg: { only: string[] }): Promise<Entry[]> {
+/**
+ * products.txt と data/requests の依頼をまとめ、重複を除く。only があればその商品名だけ。
+ * requestIssue があれば、その Issue の依頼だけを処理する（Issue 起点の実行）。
+ */
+export async function collectEntries(src: RequestSource, cfg: { only: string[]; requestIssue: number | null }): Promise<Entry[]> {
+  if (cfg.requestIssue !== null) {
+    const r = await src.request(cfg.requestIssue);
+    if (!r) return [];
+    const regNo = r.reg && REGISTRATION_NUMBER_RE.test(r.reg) ? r.reg : null;
+    return [{ query: normalizeName(r.name), regNo, req: { ...r, issue: cfg.requestIssue } }];
+  }
   const seen = new Map<string, Entry>();
   const out: Entry[] = [];
   const push = (name: string, reg: string | undefined, req?: RequestInfo) => {

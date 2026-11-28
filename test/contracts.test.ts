@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { ACK_COMMENT, ISSUE_LABELS, REQUEST_FIELDS } from "../src/domain/request";
+import { ACK_COMMENT, ACK_PREFIX, BLOCKED_TITLE, ISSUE_LABELS, REQUEST_FIELDS } from "../src/domain/request";
 
 const read = (p: string) => readFileSync(path.join(process.cwd(), p), "utf8");
 
@@ -30,4 +30,24 @@ test("issue template matches the contract", () => {
 
 test("request.yml posts ACK_COMMENT", () => {
   assert.ok(read(".github/workflows/request.yml").includes(ACK_COMMENT));
+});
+
+test("request.yml agrees with the domain constants", () => {
+  const y = read(".github/workflows/request.yml");
+  assert.ok(y.includes(`startswith("${ACK_PREFIX}")`));
+  assert.ok(y.includes(BLOCKED_TITLE));
+  assert.ok(y.includes(ISSUE_LABELS.limited));
+  assert.ok(y.includes(ISSUE_LABELS.rejected));
+  assert.ok(y.includes("REQUEST_ISSUE"));
+  assert.ok(!/^\s+ONLY:/m.test(y));
+});
+
+test("generate.yml passes FORCE", () => {
+  const y = read(".github/workflows/generate.yml");
+  assert.ok(y.includes("FORCE:"));
+  assert.ok(y.includes("force:"));
+});
+
+test("GAS does not collect email", () => {
+  assert.ok(!read("gas/form-to-issue.gs").includes("getRespondentEmail"));
 });
