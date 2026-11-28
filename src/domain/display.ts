@@ -21,8 +21,8 @@ export function toResidentWording(s: string): string {
   // 語の後ろに来てよい表現（「不可欠」「不可能」「許可されている」などは対象外にする）
   const end = "(?=(です|とし|と|に|では|ではなく|。|、|：|:|）|\\)|$))";
   return s
-    .replace(/使用は?許可/g, "使用OK")
-    .replace(/使用は?不可/g, "使用NG")
+    .replace(new RegExp(`使用は?許可${end}`, "g"), "使用OK")
+    .replace(new RegExp(`使用は?不可${end}`, "g"), "使用NG")
     .replace(/条件付き許可/g, "条件付きOK")
     .replace(/[「『]許可[」』]/g, "「使用OK」")
     .replace(/[「『]不可[」』]/g, "「使用NG」")

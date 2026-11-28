@@ -50,6 +50,10 @@ test("toResidentWording phrase table", () => {
     ["AIは許可としましたが", "AIは使用OKとしましたが"],
     ["不可と判定しました", "使用NGと判定しました"],
     ["必須ではない（不可欠でない）", "必須ではない（不可欠でない）"],
+    ["使用は許可されていません", "使用は許可されていません"],
+    ["使用許可を得て", "使用許可を得て"],
+    ["使用は不可欠", "使用は不可欠"],
+    ["使用不可能", "使用不可能"],
   ];
   for (const [from, to] of table) assert.equal(toResidentWording(from), to, from);
 });

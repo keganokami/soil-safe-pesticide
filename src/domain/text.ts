@@ -53,12 +53,14 @@ const BENIGN_RE_STRIPPED = new RegExp(BENIGN.map(normalizeForNg).join("|"), "g")
 
 // 「ー」を取り除くと「ダニガ…」の中の「ニガ」に当たってしまうため、この語だけは「ー」を残して判定する
 const NIGGER = "ニガー";
+// 「ハダニ ガーベラ」「コナダニ ガーデン」など、ダニの直後に続く語は対象外
+const NIGGER_RE = /(?<!ダ)ニガー/;
 
 /** NGワードを含むか（含む場合はその語を返す）。基本は正規化後の部分一致 */
 export function findNgWord(text: unknown, mode: NgMode = "input"): string | null {
   const raw = String(text ?? "");
   const stripped = normalizeForNg(raw).replace(BENIGN_RE_STRIPPED, " ");
   const withDash = baseNg(raw).replace(BENIGN_RE_DASH, " ");
-  const hit = NG_SETS[mode].find(([word, norm]) => (word === NIGGER ? withDash.includes(NIGGER) : norm && stripped.includes(norm)));
+  const hit = NG_SETS[mode].find(([word, norm]) => (word === NIGGER ? NIGGER_RE.test(withDash) : norm && stripped.includes(norm)));
   return hit ? hit[0] : null;
 }

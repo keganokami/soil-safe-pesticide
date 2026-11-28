@@ -37,7 +37,7 @@ test("findNgWord catches spaced and hiragana variants", () => {
 
 test("findNgWord leaves ordinary pesticide words alone", () => {
   for (const t of [
-    "マンコゼブ水和剤", "ジマンダイセン", "ミニガーデン", "ミニガーベラ", "ハダニが発生", "ダニガード", "マダニガード", "ニガウリ", "にがり", "コナダニ", "ダニ類に効く",
+    "マンコゼブ水和剤", "ジマンダイセン", "ミニガーデン", "ミニガーベラ", "ハダニが発生", "ダニガード", "マダニガード", "ニガウリ", "にがり", "コナダニ", "ダニ類に効く", "ハダニ ガーベラ", "ハダニ・ガーベラ", "コナダニ ガーデン", "ダニガー",
   ]) {
     assert.equal(findNgWord(t, "output"), null, t);
     assert.equal(findNgWord(t, "input"), null, t);
