@@ -16,7 +16,6 @@
 const REPO = "keganokami/soil-safe-pesticide";
 const LABELS = ["判定リクエスト", "フォーム経由"];
 const DAILY_LIMIT = 30;          // フォーム経由の1日の上限（全体）
-const PER_EMAIL_DAILY_LIMIT = 3; // メールアドレスあたりの1日の上限（メール収集を有効にした場合）
 
 // フォームの質問（タイトルは Issue テンプレートの見出しと一致させる＝Actions 側で同じように解析できる）
 const Q = {
@@ -121,7 +120,7 @@ function onFormSubmit(e) {
   const name = clean(answers[Q.name], 60);
   if (!name) return;
 
-  // 回数制限（全体・メール単位）。詳細な入力チェックは Actions 側のゲートで行う
+  // 回数制限（全体のみ。メールアドレスは収集しないため人単位の制限は無い）。詳細な入力チェックは Actions 側のゲートで行う
   const props = PropertiesService.getScriptProperties();
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -130,13 +129,6 @@ function onFormSubmit(e) {
     const key = "count_" + today;
     const count = Number(props.getProperty(key) || 0);
     if (count >= DAILY_LIMIT) return console.warn("1日の上限に達したため Issue を作成しません");
-    const email = e.response.getRespondentEmail && e.response.getRespondentEmail();
-    if (email) {
-      const ek = "email_" + today + "_" + Utilities.base64EncodeWebSafe(email);
-      const ec = Number(props.getProperty(ek) || 0);
-      if (ec >= PER_EMAIL_DAILY_LIMIT) return console.warn("メール単位の上限");
-      props.setProperty(ek, String(ec + 1));
-    }
     props.setProperty(key, String(count + 1));
   } finally {
     lock.releaseLock();

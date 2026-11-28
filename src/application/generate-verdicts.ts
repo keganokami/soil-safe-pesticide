@@ -53,8 +53,8 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
     }
     const issue = e.req?.issue;
     const push = (r: Omit<RunResult, "query" | "issue">) => results.push({ query: e.query, ...(issue !== undefined ? { issue } : {}), ...r });
-    // 今は ONLY に指定された商品を強制的に作り直す（FORCE は Phase 5 で接続する）
-    const forced = config.only.includes(e.query);
+    // 期限内でも作り直すのは、FORCE かつ ONLY に指定された商品だけ（Issue 起点の実行は強制しない）
+    const forced = config.force && config.only.includes(e.query);
 
     // ① 入力ゲート
     const input = checkProductName(e.query);

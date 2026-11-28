@@ -28,7 +28,7 @@ test("ONLY forces regeneration and repairs a corrupt file", async () => {
   const { agent, calls } = fakeAgent({ verdict: () => base.verdict });
   const r = await generateVerdicts(
     makeDeps({ agent, store, registrations: fakeRegistrations({ details: { "24181": base.detail! } }), requests: fakeRequests({ products: [{ name: "ロハピ", reg: "24181" }] }) }),
-    config({ ONLY: "ロハピ" }),
+    config({ ONLY: "ロハピ", FORCE: "true" }),
   );
   assert.equal(r.results[0].status, "generated");
   assert.equal(calls.length, 1);
@@ -129,4 +129,65 @@ test("MAX_PER_RUN stops after the limit", async () => {
   );
   assert.equal(r.generated, 1);
   assert.equal(r.results.length, 1);
+});
+
+const reqSrc = (extra: { products?: { name: string; reg?: string }[] } = {}) =>
+  fakeRequests({ products: extra.products, requests: [{ name: "ロハピ", reg: "24181", issue: 7 }] });
+const regs = () => fakeRegistrations({ details: { "24181": base.detail! } });
+
+test("REQUEST_ISSUE with a fresh verdict → skipped, issue recorded, no agent calls", async () => {
+  const { store } = fakeStore({ "24181": freshFile() });
+  const { agent, calls } = fakeAgent({ verdict: () => base.verdict });
+  const r = await generateVerdicts(makeDeps({ agent, store, registrations: regs(), requests: reqSrc() }), config({ REQUEST_ISSUE: "7" }));
+  assert.equal(r.results.length, 1);
+  assert.equal(r.results[0].status, "skipped");
+  assert.equal(r.results[0].issue, 7);
+  assert.equal(calls.length, 0);
+});
+
+test("ONLY without FORCE does not regenerate a fresh verdict", async () => {
+  const { store } = fakeStore({ "24181": freshFile() });
+  const { agent, calls } = fakeAgent({ verdict: () => base.verdict });
+  const r = await generateVerdicts(makeDeps({ agent, store, registrations: regs(), requests: reqSrc() }), config({ ONLY: "ロハピ" }));
+  assert.equal(r.results[0].status, "skipped");
+  assert.equal(calls.length, 0);
+});
+
+test("FORCE with ONLY regenerates; FORCE without ONLY does not", async () => {
+  const a = fakeAgent({ verdict: () => base.verdict });
+  const r1 = await generateVerdicts(makeDeps({ agent: a.agent, store: fakeStore({ "24181": freshFile() }).store, registrations: regs(), requests: reqSrc() }), config({ ONLY: "ロハピ", FORCE: "true" }));
+  assert.equal(r1.results[0].status, "generated");
+  assert.equal(a.calls.length, 1);
+  const b = fakeAgent({ verdict: () => base.verdict });
+  const r2 = await generateVerdicts(makeDeps({ agent: b.agent, store: fakeStore({ "24181": freshFile() }).store, registrations: regs(), requests: reqSrc() }), config({ FORCE: "true" }));
+  assert.equal(r2.results[0].status, "skipped");
+  assert.equal(b.calls.length, 0);
+});
+
+test("REQUEST_ISSUE processes only that request even when products exist", async () => {
+  const { store } = fakeStore();
+  const { agent } = fakeAgent({ verdict: () => base.verdict });
+  const r = await generateVerdicts(
+    makeDeps({ agent, store, registrations: fakeRegistrations({ details: { "24181": base.detail!, "1": makeDetail() } }), requests: reqSrc({ products: [{ name: "別の商品", reg: "1" }] }) }),
+    config({ REQUEST_ISSUE: "7" }),
+  );
+  assert.equal(r.results.length, 1);
+  assert.equal(r.results[0].query, "ロハピ");
+});
+
+test("an older criteriaVersion is regenerated", async () => {
+  const old = { ...freshFile(), criteriaVersion: CRITERIA_VERSION - 1 };
+  const { store } = fakeStore({ "24181": old });
+  const { agent, calls } = fakeAgent({ verdict: () => base.verdict });
+  const r = await generateVerdicts(makeDeps({ agent, store, registrations: regs(), requests: reqSrc() }), config());
+  assert.equal(r.results[0].status, "generated");
+  assert.equal(calls.length, 1);
+});
+
+test("rejectKind is set for gate rejection and carries the issue", async () => {
+  const { store } = fakeStore();
+  const { agent } = fakeAgent({ verdict: () => base.verdict, gate: { category: "対象外", officialName: "", reason: "x" } });
+  const r = await generateVerdicts(makeDeps({ agent, store, requests: fakeRequests({ requests: [{ name: "なにか", issue: 9 }] }) }), config());
+  assert.equal(r.results[0].rejectKind, "off_topic");
+  assert.equal(r.results[0].issue, 9);
 });
