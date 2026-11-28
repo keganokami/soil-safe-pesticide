@@ -23,10 +23,34 @@ export const REGISTRATION_NUMBER_RE = new RegExp(`^${REGISTRATION_NUMBER_PATTERN
 
 export const normalizeName = (s: string): string => s.normalize("NFKC").replace(/\s+/g, " ").trim();
 
-/** そのまま使えるスプレーか（適用表の希釈倍数がすべて「原液」、またはエアゾル剤） */
+export const formulationOf = (d: PesticideDetail | null): string => d?.basic["剤型"] ?? "";
+/** 粒剤・粉剤・ペースト・塗布剤など、散布液をまかない剤型 */
+export const NON_SPRAY_FORMULATION_RE = /ペースト|塗布|粒|粉/;
+export const AEROSOL_RE = /エアゾ[ーｰ]?ル/;
+
+/** そのまま使えるスプレーか（適用表の希釈倍数がすべて「原液」で散布する、またはエアゾル剤） */
 export function isReadyToUseSpray(detail: PesticideDetail | null): boolean {
   if (!detail) return false;
-  if (/エアゾ[ーｰ]?ル/.test(detail.basic["剤型"] ?? "")) return true;
+  const form = formulationOf(detail);
+  if (NON_SPRAY_FORMULATION_RE.test(form)) return false;
+  if (AEROSOL_RE.test(form)) return true;
   const rows = detail.applicationTable;
-  return rows.length > 0 && rows.every((r) => /原液/.test(r["希釈倍数"] ?? ""));
+  return (
+    rows.length > 0 &&
+    rows.every((r) => {
+      const dil = (r["希釈倍数"] ?? "").trim();
+      const method = r["使用方法"] ?? "";
+      const undiluted = dil === "原液" || ((dil === "" || dil === "-") && /希釈せず|そのまま/.test(method));
+      return undiluted && /散布/.test(method);
+    })
+  );
+}
+
+/** 薄めて使う製品か（適用表に「○倍」がある。粒剤などは除く） */
+export function isDilutedProduct(detail: PesticideDetail | null): boolean {
+  return (
+    detail !== null &&
+    !NON_SPRAY_FORMULATION_RE.test(formulationOf(detail)) &&
+    detail.applicationTable.some((r) => /倍/.test(r["希釈倍数"] ?? ""))
+  );
 }

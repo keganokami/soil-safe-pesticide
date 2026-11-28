@@ -6,6 +6,8 @@ export const LEVELS = ["低", "中", "高", "不明"] as const;
 export type Level = (typeof LEVELS)[number];
 export const LABEL_WARNINGS = ["強い影響", "影響", "記載なし", "確認できず"] as const;
 export type LabelWarning = (typeof LABEL_WARNINGS)[number];
+export const AGENT_KINDS = ["化学剤", "物理的に作用する剤", "生物農薬", "特定防除資材"] as const;
+export type AgentKind = (typeof AGENT_KINDS)[number];
 export const RISK_AXIS_KEYS = ["persistence", "mobility", "soilOrganisms", "aquaticRiskOnSpill"] as const;
 export type RiskAxisKey = (typeof RISK_AXIS_KEYS)[number];
 export const REQUIRED_AXIS_KEYS = ["aquaticRiskOnSpill", "mobility", "persistence"] as const;
@@ -26,6 +28,8 @@ export type Verdict = {
     pesticideType: string;
     activeIngredients: string[];
     isRegisteredPesticide: boolean;
+    /** 有効成分による分け方。古いデータには無い */
+    agentKind?: AgentKind;
   };
   soilAssessment: {
     persistence: Assessment;
@@ -65,3 +69,4 @@ const oneOf = <T extends string>(list: readonly T[]) => (v: unknown): v is T => 
 export const isVerdictKind = oneOf(VERDICT_KINDS);
 export const isLevel = oneOf(LEVELS);
 export const isLabelWarning = oneOf(LABEL_WARNINGS);
+export const isAgentKind = oneOf(AGENT_KINDS);

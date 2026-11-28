@@ -1,5 +1,6 @@
 // 判定の生成（ユースケース）。ポート経由で FAMIC・AI・保存先を使う。
-import { applyHardRules } from "../domain/criteria/policy";
+import { decideVerdict } from "../domain/criteria/policy";
+import { VERDICT_LABEL } from "../domain/display";
 import { CRITERIA_VERSION } from "../domain/criteria/version";
 import { isFreshVerdict, isVerdictFile, type VerdictFile } from "../domain/published";
 import { checkProductName, type RejectKind } from "../domain/request";
@@ -110,9 +111,11 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
         continue;
       }
       // 決定的ルール（毒物・劇物、除草剤、くん蒸剤、川リスク高など）は AI の判定より優先する
-      const hard = applyHardRules(detail, checked.verdict);
-      if (hard.overridden) log.report(`- ⚖️ ${e.query} (${id}): 基準により「不可」に補正（${hard.overridden}）`);
-      const verdict = hard.verdict;
+      const decision = decideVerdict(detail, checked.verdict);
+      if (decision.override) {
+        log.report(`- ⚖️ ${e.query} (${id}): 基準により「${VERDICT_LABEL[decision.override.to]}」に補正（${decision.override.reason}）`);
+      }
+      const verdict = decision.verdict;
       if (!detail && verdict.verdict === "判定不能") {
         log.report(`- 🚫 ${e.query} (${id}): 未登録かつ判定不能のため公開しない`);
         push({ status: "rejected", message: "製品を特定できませんでした", rejectKind: "unidentified" });

@@ -61,7 +61,7 @@ export function extractSpecifiers(src: string): (string | null)[] {
   for (const re of literal) for (const m of src.matchAll(re)) out.push(m[1]);
   // リテラルでない動的 import / require（テンプレート文字列・変数）は検査できないので null
   const dynamic = /\b(?:import|require)\s*\(\s*(?!["'][^"'`]*["']\s*\))/g;
-  for (const _ of src.matchAll(dynamic)) out.push(null);
+  out.push(...[...src.matchAll(dynamic)].map(() => null));
   return out;
 }
 

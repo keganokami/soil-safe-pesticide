@@ -3,7 +3,7 @@ import { CRITERIA_VERSION } from "./criteria/version";
 import { isObj, isPositiveInt, isStr, isStrArr } from "./guards";
 import { REGISTRATION_NUMBER_PATTERN, type PesticideDetail } from "./registration";
 import { cleanText } from "./text";
-import { LABEL_WARNINGS, LEVELS, RISK_AXIS_KEYS, USAGE_LIST_KEYS, USAGE_TEXT_KEYS, VERDICT_KINDS, type Verdict, type VerdictKind } from "./verdict";
+import { LABEL_WARNINGS, isAgentKind, LEVELS, RISK_AXIS_KEYS, USAGE_LIST_KEYS, USAGE_TEXT_KEYS, VERDICT_KINDS, type Verdict, type VerdictKind } from "./verdict";
 
 /** public/data/index.json の1行 */
 export type IndexEntry = {
@@ -96,6 +96,7 @@ export function isVerdictFile(d: unknown): d is VerdictFile {
   for (const k of USAGE_TEXT_KEYS) {
     if (!isStr(u[k])) return false;
   }
+  if (p.agentKind !== undefined && !isAgentKind(p.agentKind)) return false;
   const lw = (sa.aquaticRiskOnSpill as Record<string, unknown>).labelWarning;
   if (lw !== undefined && !(LABEL_WARNINGS as readonly string[]).includes(lw as string)) return false;
   if (!USAGE_LIST_KEYS.every((k) => isStrArr(u[k])) || !Array.isArray(v.sources)) return false;

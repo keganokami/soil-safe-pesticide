@@ -1,4 +1,4 @@
-import { LABEL_WARNINGS, LEVELS, VERDICT_KINDS } from "../../domain/verdict";
+import { AGENT_KINDS, LABEL_WARNINGS, LEVELS, VERDICT_KINDS } from "../../domain/verdict";
 
 const str = { type: "string" } as const;
 const strArr = { type: "array", items: str } as const;
@@ -18,17 +18,17 @@ export const VERDICT_JSON_SCHEMA = {
   additionalProperties: false,
   required: ["verdict", "summary", "keyCautions", "product", "soilAssessment", "reasons", "usage", "alternatives", "sources"],
   properties: {
-    verdict: { type: "string", enum: [...VERDICT_KINDS] },
+    verdict: { type: "string", enum: [...VERDICT_KINDS], description: "判定区分（JSONの値。文章では使用OK・条件付きOK・使用NGと書く）" },
     summary: { type: "string", description: "判定の要旨（2〜3文）" },
     keyCautions: {
       ...strArr,
       description:
-        "利用者が必ず守るべき最重要の注意点を3〜5個、重要な順に。各40字程度の短い命令形。許可でも必ず書く。不可・判定不能なら『使わない』とその要点",
+        "利用者が必ず守るべき最重要の注意点を3〜5個、重要な順に。各40字程度の短い命令形。使用OKでも必ず書く。使用NG・判定不能なら『使わない』とその要点",
     },
     product: {
       type: "object",
       additionalProperties: false,
-      required: ["name", "registrationNumber", "registrant", "pesticideType", "activeIngredients", "isRegisteredPesticide"],
+      required: ["name", "registrationNumber", "registrant", "pesticideType", "activeIngredients", "isRegisteredPesticide", "agentKind"],
       properties: {
         name: str,
         registrationNumber: { type: "string", description: "農林水産省登録番号。無ければ空文字" },
@@ -36,6 +36,11 @@ export const VERDICT_JSON_SCHEMA = {
         pesticideType: { type: "string", description: "農薬の種類・用途（例: 殺虫剤 乳剤）" },
         activeIngredients: { ...strArr, description: "有効成分名と濃度" },
         isRegisteredPesticide: { type: "boolean" },
+        agentKind: {
+          type: "string",
+          enum: [...AGENT_KINDS],
+          description: "有効成分による分け方。化学剤を1つでも含むものは「化学剤」。判断できなければ「化学剤」",
+        },
       },
     },
     soilAssessment: {
@@ -61,16 +66,16 @@ export const VERDICT_JSON_SCHEMA = {
         },
       },
     },
-    reasons: { ...strArr, description: "判定理由（不可の場合は特に具体的に）" },
+    reasons: { ...strArr, description: "判定理由（使用NGの場合は特に具体的に）" },
     usage: {
       type: "object",
       additionalProperties: false,
-      description: "許可/条件付き許可の場合の区画での使い方。不可・判定不能なら各項目は空文字/空配列",
+      description: "使用OK・条件付きOKの場合の区画での使い方。使用NG・判定不能なら各項目は空文字/空配列",
       required: ["targetCropsAndPests", "dilution", "amountForPlot", "timing", "maxApplications", "method", "soilProtectionTips", "spillPrevention"],
       properties: {
         targetCropsAndPests: str,
         dilution: str,
-        amountForPlot: { type: "string", description: "区画(2.25m²)あたりの散布液量・薬量と計算過程" },
+        amountForPlot: { type: "string", description: "区画(2.25m²)全体に作物がある場合の上限量（散布液量・薬量）と計算過程。実際は作物のある部分だけに使う" },
         timing: str,
         maxApplications: str,
         method: str,
