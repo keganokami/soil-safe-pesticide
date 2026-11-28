@@ -33,7 +33,7 @@ const invalid = (reason: string): NameCheck => ({ ok: false, reason, kind: "inva
 /** 商品名として受け付けられる入力か */
 export function checkProductName(raw: unknown): NameCheck {
   if (/[<>]/.test(String(raw ?? ""))) return invalid("HTMLや記号 < > は入力できません");
-  const name = cleanText(String(raw ?? ""), 200).normalize("NFKC").replace(/[\r\n]+/g, " ");
+  const name = cleanText(normalizeName(String(raw ?? "")), 200);
   if (!name) return invalid("商品名が空です");
   if (name.length > 60) return invalid("商品名が長すぎます（60文字以内）");
   if (/https?:|www\.|\.(com|net|org|jp|io|xyz|ru|cn)\b/i.test(name)) return invalid("URLは入力できません");
@@ -41,7 +41,7 @@ export function checkProductName(raw: unknown): NameCheck {
   if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}A-Za-z]/u.test(name)) return invalid("商品名として読み取れません");
   if (/(.)\1{4,}/u.test(name)) return invalid("同じ文字の繰り返しは受け付けられません");
   if (findNgWord(name)) return { ok: false, reason: "不適切な語句が含まれています", kind: "ng_word" };
-  return { ok: true, name: name.replace(/,/g, " ") };
+  return { ok: true, name: normalizeName(name.replace(/,/g, " ")) };
 }
 
 /** "### 見出し" 単位で Issue 本文を分解（HTMLコメント除去、_No response_ は空） */
