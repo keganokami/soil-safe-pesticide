@@ -54,3 +54,8 @@ test("checkProductName cases", () => {
   const url = checkProductName("https://x.jp");
   assert.ok(!url.ok && url.kind === "invalid_input");
 });
+
+test("checkProductName rejects full-width angle brackets", () => {
+  const r = checkProductName("＜b＞ロハピ");
+  assert.ok(!r.ok && r.kind === "invalid_input");
+});

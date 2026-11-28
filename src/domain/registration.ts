@@ -17,7 +17,9 @@ export type PesticideDetail = {
   applicationTable: Record<string, string>[];
 };
 
-export const REGISTRATION_NUMBER_RE = /^\d{1,6}$/;
+/** 登録番号（数字1〜6桁）。ID_RE など他の正規表現もここから組み立てる */
+export const REGISTRATION_NUMBER_PATTERN = "\\d{1,6}";
+export const REGISTRATION_NUMBER_RE = new RegExp(`^${REGISTRATION_NUMBER_PATTERN}$`);
 
 export const normalizeName = (s: string): string => s.normalize("NFKC").replace(/\s+/g, " ").trim();
 

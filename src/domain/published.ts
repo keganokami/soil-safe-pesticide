@@ -1,6 +1,7 @@
 // 公開データ（public/data）の型と、画面側の検査: 配信データを信用せず、型が合わないものは表示しない
 import { CRITERIA_VERSION } from "./criteria/version";
-import type { PesticideDetail } from "./registration";
+import { isObj, isPositiveInt, isStr, isStrArr } from "./guards";
+import { REGISTRATION_NUMBER_PATTERN, type PesticideDetail } from "./registration";
 import { cleanText } from "./text";
 import { LABEL_WARNINGS, LEVELS, RISK_AXIS_KEYS, USAGE_LIST_KEYS, USAGE_TEXT_KEYS, VERDICT_KINDS, type Verdict, type VerdictKind } from "./verdict";
 
@@ -28,17 +29,13 @@ export type VerdictFile = {
   verdict: Verdict;
 };
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const isStr = (v: unknown): v is string => typeof v === "string";
-const isStrArr = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr);
-export const ID_RE = /^(\d{1,6}|q-[0-9a-f]{10})$/;
+export const ID_RE = new RegExp(`^(${REGISTRATION_NUMBER_PATTERN}|q-[0-9a-f]{10})$`);
 
 export const isSafeId = (id: unknown): id is string => isStr(id) && ID_RE.test(id);
 
 /** FAMICに登録の無い名前の id（クエリの SHA-1 の先頭10桁） */
 export const unregisteredId = (sha1HexDigest: string): string => `q-${sha1HexDigest.slice(0, 10)}`;
 
-const isPositiveInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
 
 export const criteriaVersionOf = (f: { criteriaVersion?: number }): number => f.criteriaVersion ?? 1;
 

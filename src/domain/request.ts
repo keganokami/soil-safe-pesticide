@@ -18,6 +18,10 @@ export const ISSUE_LABELS = {
   approved: "approved",
 } as const;
 
+/** Issue 題名の接頭辞（Issue テンプレート・GAS・サイトのリクエストリンクで共通） */
+const TITLE_WORD = "判定リクエスト";
+export const TITLE_PREFIX = `${TITLE_WORD}: `;
+
 export const ACK_PREFIX = "リクエストを受け付けました";
 export const ACK_COMMENT = `${ACK_PREFIX}。判定を始めます（数分〜十数分かかります）。`;
 export const BLOCKED_TITLE = "対象外のリクエスト";
@@ -28,12 +32,15 @@ export type RejectKind = "invalid_input" | "ng_word" | "off_topic" | "output_gat
 
 export type NameCheck = { ok: true; name: string } | { ok: false; reason: string; kind: "invalid_input" | "ng_word" };
 
+const TITLE_PREFIX_RE = new RegExp(`^${TITLE_WORD}[:：]\\s*`);
+
 const invalid = (reason: string): NameCheck => ({ ok: false, reason, kind: "invalid_input" });
 
 /** 商品名として受け付けられる入力か */
 export function checkProductName(raw: unknown): NameCheck {
-  if (/[<>]/.test(String(raw ?? ""))) return invalid("HTMLや記号 < > は入力できません");
-  const name = cleanText(normalizeName(String(raw ?? "")), 200);
+  const normalized = normalizeName(String(raw ?? ""));
+  if (/[<>]/.test(normalized)) return invalid("HTMLや記号 < > は入力できません"); // 全角＜＞も NFKC で検出される
+  const name = cleanText(normalized, 200);
   if (!name) return invalid("商品名が空です");
   if (name.length > 60) return invalid("商品名が長すぎます（60文字以内）");
   if (/https?:|www\.|\.(com|net|org|jp|io|xyz|ru|cn)\b/i.test(name)) return invalid("URLは入力できません");
@@ -72,7 +79,7 @@ export function intakeIssue(input: { body: string; title: string; issue: number 
   const sections = parseIssueSections(body);
   const get = (label: string) => sections[label] ?? "";
 
-  const checked = checkProductName(get(REQUEST_FIELDS.name) || title.replace(/^判定リクエスト[:：]\s*/, ""));
+  const checked = checkProductName(get(REQUEST_FIELDS.name) || title.replace(TITLE_PREFIX_RE, ""));
   if (!checked.ok) return checked;
 
   const reg = cleanText(get(REQUEST_FIELDS.reg), 20).replace(/\D/g, "").slice(0, 6);

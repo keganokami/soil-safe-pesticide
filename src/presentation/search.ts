@@ -1,9 +1,7 @@
 import type { IndexEntry } from "../domain/published";
+import { toKatakana } from "../domain/text";
 
-// ひらがな→カタカナ（「ろはぴ」でも「ロハピ」に当たるように）
-const kata = (s: string) => s.replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
-
-export const normForSearch = (s: string): string => kata(s.normalize("NFKC").toLowerCase().replace(/\s+/g, ""));
+export const normForSearch = (s: string): string => toKatakana(s.normalize("NFKC").toLowerCase().replace(/\s+/g, ""));
 
 export function filterEntries(index: IndexEntry[], query: string): IndexEntry[] {
   const q = normForSearch(query);

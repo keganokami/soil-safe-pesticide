@@ -1,4 +1,5 @@
 // 出力ゲート: AI が出力した判定（信頼できない入力）を検査・無害化する。
+import { isObj, isStr, isStrArr } from "../domain/guards";
 import { cleanText, findNgWord, isSafeUrl } from "../domain/text";
 import {
   RISK_AXIS_KEYS, isLabelWarning, isLevel, isVerdictKind,
@@ -8,9 +9,6 @@ import {
 export type SanitizeMode = "generated" | "published";
 export type SanitizeResult = { ok: true; verdict: Verdict } | { ok: false; reason: string };
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const isStr = (v: unknown): v is string => typeof v === "string";
-const isStrArr = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr);
 
 /**
  * 不合格なら { ok:false, reason }、合格なら長さ制限・URL除外済みの判定を返す。
