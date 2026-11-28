@@ -6,7 +6,7 @@ export function cleanText(s: unknown, max: number): string {
   return s
     .normalize("NFC")
     .replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, "")
-    .replace(/<[^>]*>/g, "")
+    .replace(/<\/?[a-zA-Z!][^>]*>/g, "")
     .replace(/[ \t]+/g, " ")
     .trim()
     .slice(0, max);
@@ -36,7 +36,20 @@ const NG_INPUT = [
 const normalizeForNg = (s: string): string =>
   s.normalize("NFKC").toLowerCase().replace(/[\s・._\-ー~〜*]/g, "")
     .replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60)); // ひら→カナ
-const prep = (list: string[]): [string, string][] => list.map((w) => [w, normalizeForNg(w)]);
+const KANA_ONLY = /^[\p{Script=Katakana}\p{Script=Hiragana}]+$/u;
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+type NgEntry = { word: string; norm: string; kanaRe: RegExp | null };
+
+// かなだけの語は、前後にかなが続く場合（「ダニガード」の中の「ニガ」など）を除いて一致させる
+const prep = (list: string[]): NgEntry[] =>
+  list.map((word) => {
+    const norm = normalizeForNg(word);
+    const kanaRe = KANA_ONLY.test(norm)
+      ? new RegExp(`(?<![\\p{Script=Katakana}\\p{Script=Hiragana}])${escapeRe(norm)}(?![\\p{Script=Katakana}\\p{Script=Hiragana}])`, "u")
+      : null;
+    return { word, norm, kanaRe };
+  });
 const NG_SETS = { input: prep(NG_INPUT), output: prep(NG_OUTPUT) };
 
 export type NgMode = "input" | "output";
@@ -44,6 +57,6 @@ export type NgMode = "input" | "output";
 /** NGワードを含むか（含む場合はその語を返す） */
 export function findNgWord(text: unknown, mode: NgMode = "input"): string | null {
   const t = normalizeForNg(String(text ?? ""));
-  const hit = NG_SETS[mode].find(([, n]) => n && t.includes(n));
-  return hit ? hit[0] : null;
+  const hit = NG_SETS[mode].find((w) => w.norm && (w.kanaRe ? w.kanaRe.test(t) : t.includes(w.norm)));
+  return hit ? hit.word : null;
 }

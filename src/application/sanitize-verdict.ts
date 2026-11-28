@@ -14,10 +14,10 @@ const isStrArr = (v: unknown): v is string[] => Array.isArray(v) && v.every(isSt
 
 /**
  * 不合格なら { ok:false, reason }、合格なら長さ制限・URL除外済みの判定を返す。
- * mode は "generated"（生成直後）と "published"（公開前の再検査）。いまは両方とも同じ動作（差は Phase 3）。
+ * mode: "generated"（生成直後）は欠けた値を補う。"published"（公開前の再検査）は古いデータの形を変えない
+ * （keyCautions・labelWarning が無いものは無いまま）。
  */
 export function sanitizeVerdict(raw: unknown, mode: SanitizeMode): SanitizeResult {
-  void mode;
   if (!isObj(raw)) return { ok: false, reason: "判定が空です" };
   const v = raw;
   if (!isVerdictKind(v.verdict)) return { ok: false, reason: "判定区分が不正です" };
@@ -42,7 +42,7 @@ export function sanitizeVerdict(raw: unknown, mode: SanitizeMode): SanitizeResul
   const out: Verdict = {
     verdict: v.verdict,
     summary: t(v.summary, 600),
-    keyCautions: arr(v.keyCautions, 6, 120),
+    ...(mode === "generated" || v.keyCautions !== undefined ? { keyCautions: arr(v.keyCautions, 6, 120) } : {}),
     product: {
       name: t(p.name, 80),
       registrationNumber: t(p.registrationNumber, 10).replace(/\D/g, ""),
@@ -77,7 +77,8 @@ export function sanitizeVerdict(raw: unknown, mode: SanitizeMode): SanitizeResul
   if (!out.summary || !out.product.name) return { ok: false, reason: "要旨または製品名が空です" };
   const ng = findNgWord(JSON.stringify(out), "output");
   if (ng) return { ok: false, reason: `出力に不適切な語句が含まれています（${ng}）` };
-  // ラベルの水産動植物注意の区分（不正・欠落は「確認できず」）
-  out.soilAssessment.aquaticRiskOnSpill.labelWarning = isLabelWarning(aqRaw.labelWarning) ? aqRaw.labelWarning : "確認できず";
+  // ラベルの水産動植物注意の区分。不正・欠落は、生成直後なら「確認できず」、公開前の再検査なら付けない
+  if (isLabelWarning(aqRaw.labelWarning)) out.soilAssessment.aquaticRiskOnSpill.labelWarning = aqRaw.labelWarning;
+  else if (mode === "generated") out.soilAssessment.aquaticRiskOnSpill.labelWarning = "確認できず";
   return { ok: true, verdict: out };
 }
