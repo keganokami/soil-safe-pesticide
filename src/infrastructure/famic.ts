@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
 import { normalizeName, type Candidate, type PesticideDetail } from "../domain/registration";
+import type { RegistrationRepository } from "../application/ports";
 
 /**
  * 農林水産省「農薬登録情報提供システム」(https://pesticide.maff.go.jp/) からの取得。
@@ -151,4 +152,8 @@ export async function getDetail(registrationNumber: string): Promise<PesticideDe
     ingredients,
     applicationTable,
   };
+}
+
+export function createFamicRepository(): RegistrationRepository {
+  return { search: searchByName, getDetail };
 }

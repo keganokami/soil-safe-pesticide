@@ -19,7 +19,7 @@ const ALLOWED: Record<Layer, Layer[]> = {
   application: ["domain", "application"],
   infrastructure: ["domain", "application", "infrastructure"],
   presentation: ["domain", "presentation"],
-  scripts: ["domain", "application", "infrastructure", "scripts"], // TODO(Phase 2): drop "scripts" once guard.mjs is gone
+  scripts: ["domain", "application", "infrastructure"],
 };
 
 const ALLOWED_PACKAGES: Record<Layer, RegExp[]> = {

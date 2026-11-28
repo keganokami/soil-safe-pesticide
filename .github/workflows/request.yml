@@ -43,6 +43,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - run: npm ci
 
       - name: 回数制限
         id: limit
@@ -80,10 +81,8 @@ jobs:
           ISSUE_BODY: ${{ github.event.issue.body }}
           ISSUE_TITLE: ${{ github.event.issue.title }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-        run: node scripts/add-request.mjs
+        run: npx tsx scripts/add-request.mts
 
-      - run: npm ci
-        if: steps.add.outputs.query != ''
       - run: npm install -g @anthropic-ai/claude-code
         if: steps.add.outputs.query != ''
       - name: ②対象判定 → 判定 → ③出力ゲート
@@ -103,7 +102,7 @@ jobs:
           REJECT_REASON: ${{ steps.limit.outputs.reason || steps.add.outputs.reject_reason }}
           RESULT_FILE: ${{ runner.temp }}/result.json
           SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
-        run: node scripts/issue-reply.mjs
+        run: npx tsx scripts/issue-reply.mts
 
       - name: 公開できる結果だけコミット
         if: steps.reply.outputs.outcome == 'published'

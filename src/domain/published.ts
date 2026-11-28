@@ -1,5 +1,7 @@
 // 公開データ（public/data）の型と、画面側の検査: 配信データを信用せず、型が合わないものは表示しない
+import { CRITERIA_VERSION } from "./criteria/version";
 import type { PesticideDetail } from "./registration";
+import { cleanText } from "./text";
 import { LABEL_WARNINGS, LEVELS, RISK_AXIS_KEYS, USAGE_LIST_KEYS, USAGE_TEXT_KEYS, VERDICT_KINDS, type Verdict, type VerdictKind } from "./verdict";
 
 /** public/data/index.json の1行 */
@@ -11,6 +13,7 @@ export type IndexEntry = {
   pesticideType: string;
   verdict: VerdictKind;
   generatedAt: string; // ISO8601
+  criteriaVersion?: number; // 判定に使った基準の版。古いデータには無い
 };
 
 /** public/data/verdicts/<id>.json */
@@ -32,6 +35,36 @@ export const ID_RE = /^(\d{1,6}|q-[0-9a-f]{10})$/;
 
 export const isSafeId = (id: unknown): id is string => isStr(id) && ID_RE.test(id);
 
+/** FAMICに登録の無い名前の id（クエリの SHA-1 の先頭10桁） */
+export const unregisteredId = (sha1HexDigest: string): string => `q-${sha1HexDigest.slice(0, 10)}`;
+
+const isPositiveInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
+
+export const criteriaVersionOf = (f: { criteriaVersion?: number }): number => f.criteriaVersion ?? 1;
+
+/** 期限内かつ現行の判定基準で作られた判定か（そうなら作り直さない） */
+export function isFreshVerdict(f: { generatedAt: string; criteriaVersion?: number }, nowMs: number, staleDays: number): boolean {
+  return nowMs - Date.parse(f.generatedAt) < staleDays * 86400_000 && criteriaVersionOf(f) >= CRITERIA_VERSION;
+}
+
+/** index.json の1行を作る（判定ファイルから） */
+export function toIndexEntry(
+  id: string,
+  data: { query: unknown; generatedAt: string; criteriaVersion?: number; detail?: PesticideDetail | null },
+  v: Verdict,
+): IndexEntry {
+  return {
+    id,
+    query: cleanText(data.query, 60),
+    name: cleanText(data.detail?.name ?? v.product.name, 80),
+    registrationNumber: cleanText(data.detail?.registrationNumber ?? v.product.registrationNumber, 10),
+    pesticideType: cleanText(data.detail?.basic?.["農薬の種類"] ?? v.product.pesticideType, 120),
+    verdict: v.verdict,
+    generatedAt: data.generatedAt,
+    criteriaVersion: criteriaVersionOf(data),
+  };
+}
+
 /** http/https 以外（javascript: など）のリンクは表示しない */
 export function safeHref(u: unknown): string | null {
   if (!isStr(u) || u.length > 500) return null;
@@ -46,7 +79,8 @@ export function safeHref(u: unknown): string | null {
 export function isIndexEntry(e: unknown): e is IndexEntry {
   return (
     isObj(e) && isSafeId(e.id) && isStr(e.name) && isStr(e.query) && isStr(e.pesticideType) &&
-    isStr(e.registrationNumber) && isStr(e.generatedAt) && (VERDICT_KINDS as readonly string[]).includes(e.verdict as string)
+    isStr(e.registrationNumber) && isStr(e.generatedAt) &&
+    (e.criteriaVersion === undefined || isPositiveInt(e.criteriaVersion)) && (VERDICT_KINDS as readonly string[]).includes(e.verdict as string)
   );
 }
 
@@ -56,6 +90,7 @@ export function isVerdictFile(d: unknown): d is VerdictFile {
   const p = v.product, u = v.usage, sa = v.soilAssessment;
   if (!(VERDICT_KINDS as readonly string[]).includes(v.verdict as string) || !isStr(v.summary) || !isObj(p) || !isObj(u) || !isObj(sa)) return false;
   if (!isStr(p.name) || !isStrArr(p.activeIngredients) || !isStrArr(v.reasons) || !isStrArr(v.alternatives)) return false;
+  if (d.criteriaVersion !== undefined && !isPositiveInt(d.criteriaVersion)) return false;
   if (v.keyCautions !== undefined && !isStrArr(v.keyCautions)) return false;
   for (const k of RISK_AXIS_KEYS) {
     const a = sa[k];

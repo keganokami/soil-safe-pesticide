@@ -1,14 +1,15 @@
 import type { Level, Verdict } from "@/domain/verdict";
+import { VERDICT_LABEL } from "@/domain/display";
 import { AlertTriangle, CheckCircle, HelpCircle, XCircle } from "./icons";
 
 export const VERDICT_STYLE: Record<
   Verdict["verdict"],
   { label: string; hero: string; chip: string; Icon: (p: { className?: string }) => React.ReactElement }
 > = {
-  許可: { label: "使用OK", hero: "bg-primary text-white", chip: "bg-ok-soft text-ok-strong", Icon: CheckCircle },
-  条件付き許可: { label: "条件付きOK", hero: "bg-caution text-white", chip: "bg-caution-soft text-caution-strong", Icon: AlertTriangle },
-  不可: { label: "使用NG", hero: "bg-danger text-white", chip: "bg-danger-soft text-danger-strong", Icon: XCircle },
-  判定不能: { label: "判定不能", hero: "bg-stone-600 text-white", chip: "bg-stone-200 text-stone-700", Icon: HelpCircle },
+  許可: { label: VERDICT_LABEL.許可, hero: "bg-primary text-white", chip: "bg-ok-soft text-ok-strong", Icon: CheckCircle },
+  条件付き許可: { label: VERDICT_LABEL.条件付き許可, hero: "bg-caution text-white", chip: "bg-caution-soft text-caution-strong", Icon: AlertTriangle },
+  不可: { label: VERDICT_LABEL.不可, hero: "bg-danger text-white", chip: "bg-danger-soft text-danger-strong", Icon: XCircle },
+  判定不能: { label: VERDICT_LABEL.判定不能, hero: "bg-stone-600 text-white", chip: "bg-stone-200 text-stone-700", Icon: HelpCircle },
 };
 
 export const LEVEL_STYLE: Record<Level, string> = {
