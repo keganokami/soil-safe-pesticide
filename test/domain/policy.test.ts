@@ -162,7 +162,7 @@ test("16, 17: unregistered products", () => {
   const vinegar = synth((x) => {
     x.product.isRegisteredPesticide = false;
     x.product.name = "食酢";
-    x.product.activeIngredients = ["酢酸"];
+    x.product.activeIngredients = ["食酢（酢酸4%）"];
     x.product.pesticideType = "特定防除資材";
   });
   assert.notEqual(ruleOutcome(null, vinegar).rule, "categorical-ng");
@@ -222,8 +222,10 @@ test("specific materials are recognised by ingredient/type only, not by product 
   assert.equal(ruleOutcome(null, mk("食酢入り虫よけ", "忌避剤", [])).rule, "categorical-ng");
   assert.equal(ruleOutcome(null, mk("重曹スプレー", "雑貨", [])).rule, "categorical-ng");
   // ingredient / type does
-  for (const ing of ["穀物酢", "醸造酢", "米酢", "酢酸", "重曹", "炭酸水素ナトリウム", "次亜塩素酸水"]) {
+  for (const ing of ["穀物酢", "醸造酢", "米酢", "重曹", "炭酸水素ナトリウム", "次亜塩素酸水"]) {
     assert.notEqual(ruleOutcome(null, mk("調味料のような名前", "特定防除資材", [ing])).rule, "categorical-ng", ing);
   }
   assert.notEqual(ruleOutcome(null, mk("なにか", "天敵", [])).rule, "categorical-ng");
+  // 木酢液は特定防除資材ではない（「酢酸を含む」と書かれても除外しない）
+  assert.equal(ruleOutcome(null, mk("木酢液", "雑貨", ["酢酸を含む"])).rule, "categorical-ng");
 });
