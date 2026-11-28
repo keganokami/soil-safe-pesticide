@@ -1,5 +1,6 @@
-import type { PesticideDetail } from "./famic";
-import { criteriaForPrompt, isReadyToUseSpray } from "./criteria";
+import type { PesticideDetail } from "../../domain/registration";
+import { isReadyToUseSpray } from "../../domain/registration";
+import { criteriaForPrompt } from "./criteria-prompt";
 
 export const SYSTEM_PROMPT = `あなたは日本の農薬と土壌生態系に詳しい専門家エージェントです。
 ユーザーが入力した農薬（商品名）について、以下の小区画で使ってよいかを判定します。

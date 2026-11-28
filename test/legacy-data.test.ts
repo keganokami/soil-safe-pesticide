@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { isIndexEntry, isVerdictFile } from "../src/lib/validate";
+import { isIndexEntry, isVerdictFile } from "../src/domain/published";
 import { FIXTURE_IDS, loadFixture } from "./helpers";
 
 const root = process.cwd();

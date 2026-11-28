@@ -1,4 +1,4 @@
-import type { Level, Verdict } from "@/lib/verdict";
+import type { Level, Verdict } from "@/domain/verdict";
 import { AlertTriangle, CheckCircle, HelpCircle, XCircle } from "./icons";
 
 export const VERDICT_STYLE: Record<

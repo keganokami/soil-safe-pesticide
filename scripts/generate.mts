@@ -25,11 +25,14 @@ import { mkdtemp, mkdir, readFile, readdir, writeFile, appendFile } from "node:f
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { searchByName, getDetail, normalize, type PesticideDetail } from "../src/lib/famic.ts";
-import { SYSTEM_PROMPT, buildUserMessage } from "../src/lib/prompt.ts";
-import { VERDICT_JSON_SCHEMA, type Verdict } from "../src/lib/verdict.ts";
-import { CRITERIA_VERSION, applyHardRules } from "../src/lib/criteria.ts";
-import type { VerdictFile } from "../src/lib/data.ts";
+import { searchByName, getDetail } from "../src/infrastructure/famic.ts";
+import { normalizeName as normalize, type PesticideDetail } from "../src/domain/registration.ts";
+import { SYSTEM_PROMPT, buildUserMessage } from "../src/application/research/verdict-prompt.ts";
+import { VERDICT_JSON_SCHEMA } from "../src/application/research/verdict-schema.ts";
+import type { Verdict } from "../src/domain/verdict.ts";
+import { CRITERIA_VERSION } from "../src/domain/criteria/version.ts";
+import { applyHardRules } from "../src/domain/criteria/policy.ts";
+import type { VerdictFile } from "../src/domain/published.ts";
 import { checkProductName, cleanText, sanitizeVerdict } from "./guard.mjs";
 
 const ROOT = process.cwd();
