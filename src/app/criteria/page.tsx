@@ -3,7 +3,6 @@ import Link from "next/link";
 import {
   AXES,
   CONTACT_AGENT_GUIDE,
-  CRITERIA_VERSION,
   GOAL,
   PESTICIDE_KINDS,
   PESTICIDE_KINDS_NOTE,
@@ -15,9 +14,10 @@ import {
   SOURCES,
   SOURCE_RULES,
   VERDICT_RULES,
-} from "@/lib/criteria";
-import { LEVEL_STYLE, VerdictChip } from "@/components/verdict-style";
-import { ChevronLeft, ExternalLink } from "@/components/icons";
+} from "@/domain/criteria/text";
+import { CRITERIA_VERSION } from "@/domain/criteria/version";
+import { LEVEL_STYLE, VerdictChip } from "@/presentation/components/verdict-style";
+import { ChevronLeft, ExternalLink } from "@/presentation/components/icons";
 
 export const metadata: Metadata = {
   title: "判定基準 | 土にやさしい農薬チェッカー",

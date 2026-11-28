@@ -2,52 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import type { IndexEntry, VerdictFile } from "@/lib/data";
-import { Result } from "@/components/Result";
-import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { isIndexEntry, isSafeId, isVerdictFile, safeHref } from "@/lib/validate";
-import { VerdictChip } from "@/components/verdict-style";
-import { ChevronLeft, ChevronRight, ExternalLink, Search, Send, Sprout } from "@/components/icons";
+import { isIndexEntry, isSafeId, isVerdictFile, safeHref, type IndexEntry, type VerdictFile } from "@/domain/published";
+import { Result } from "@/presentation/components/Result";
+import { ErrorBoundary } from "@/presentation/components/ErrorBoundary";
+import { VerdictChip } from "@/presentation/components/verdict-style";
+import { Skeleton } from "@/presentation/components/Skeleton";
+import { ChevronLeft, ChevronRight, ExternalLink, Search, Send, Sprout } from "@/presentation/components/icons";
+import { fetchJson } from "@/presentation/fetch-json";
+import { requestUrl } from "@/presentation/request-url";
+import { filterEntries } from "@/presentation/search";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const REPO_URL = process.env.NEXT_PUBLIC_REPO_URL ?? "";
-// Googleフォーム（GitHubアカウント不要）。未設定なら GitHub Issue にフォールバック
-const FORM_URL = process.env.NEXT_PUBLIC_REQUEST_FORM_URL ?? "";
-const FORM_NAME_ENTRY = process.env.NEXT_PUBLIC_REQUEST_FORM_NAME_ENTRY ?? ""; // 例: entry.123456789
 // 要望・感想アンケート（未設定ならリンクを出さない）
 const FEEDBACK_URL = safeHref(process.env.NEXT_PUBLIC_FEEDBACK_FORM_URL ?? "");
-
-function requestUrl(query: string): string | null {
-  if (FORM_URL) {
-    if (!FORM_NAME_ENTRY) return FORM_URL;
-    const u = new URL(FORM_URL);
-    u.searchParams.set("usp", "pp_url");
-    u.searchParams.set(FORM_NAME_ENTRY, query);
-    return u.toString();
-  }
-  if (REPO_URL) return `${REPO_URL}/issues/new?template=request.yml&title=${encodeURIComponent(`判定リクエスト: ${query}`)}`;
-  return null;
-}
-
-const norm = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
-// ひらがな→カタカナ（「ろはぴ」でも「ロハピ」に当たるように）
-const kata = (s: string) => s.replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
-
-/** タイムアウト付きで JSON を取得（固まったままにしない） */
-async function fetchJson<T>(url: string, timeoutMs = 15000): Promise<T> {
-  const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), timeoutMs);
-  try {
-    const r = await fetch(url, { cache: "no-cache", signal: ac.signal });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return (await r.json()) as T;
-  } catch (e) {
-    if ((e as Error).name === "AbortError") throw new Error("タイムアウト");
-    throw e;
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 const idFromUrl = () => {
   if (typeof window === "undefined") return null;
@@ -111,11 +78,7 @@ export default function Home() {
 
   const results = useMemo(() => {
     if (!index) return [];
-    const q = kata(norm(query));
-    if (!q) return index;
-    return index.filter((e) =>
-      [e.name, e.query, e.pesticideType, e.registrationNumber].some((f) => kata(norm(f)).includes(q)),
-    );
+    return filterEntries(index, query);
   }, [index, query]);
 
   const errorBox = error && (
@@ -294,16 +257,5 @@ function RequestCard({ query }: { query: string }) {
         <span className="line-clamp-2 py-2 text-center break-all">{query ? `「${query}」をリクエスト` : "判定をリクエストする"}</span>
       </a>
     </section>
-  );
-}
-
-function Skeleton({ list }: { list?: boolean }) {
-  return (
-    <div aria-busy="true" aria-label="読み込み中" className="space-y-3">
-      <p className="text-sm text-muted">読み込み中…</p>
-      {(list ? [0, 1, 2] : [0, 1]).map((i) => (
-        <div key={i} className={`animate-pulse rounded-2xl bg-line/60 ${list ? "h-16" : "h-36"}`} />
-      ))}
-    </div>
   );
 }

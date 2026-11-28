@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { PesticideDetail } from "../src/lib/famic";
-import type { VerdictFile } from "../src/lib/data";
-import type { Verdict, Level, LabelWarning } from "../src/lib/verdict";
+import type { PesticideDetail } from "../src/domain/registration";
+import type { VerdictFile } from "../src/domain/published";
+import type { Verdict, Level, LabelWarning } from "../src/domain/verdict";
 
 export const FIXTURE_IDS = ["21501", "22506", "22801", "23478", "24181", "24213", "4962"] as const;
 

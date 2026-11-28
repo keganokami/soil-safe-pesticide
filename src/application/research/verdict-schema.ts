@@ -1,40 +1,4 @@
-export type Level = "低" | "中" | "高" | "不明";
-export const LABEL_WARNINGS = ["強い影響", "影響", "記載なし", "確認できず"] as const;
-export type LabelWarning = (typeof LABEL_WARNINGS)[number];
-
-export type Verdict = {
-  verdict: "許可" | "条件付き許可" | "不可" | "判定不能";
-  summary: string;
-  /** 利用者が必ず守るべき最重要の注意点（ファーストビューに表示）。古いデータには無い */
-  keyCautions?: string[];
-  product: {
-    name: string;
-    registrationNumber: string;
-    registrant: string;
-    pesticideType: string;
-    activeIngredients: string[];
-    isRegisteredPesticide: boolean;
-  };
-  soilAssessment: {
-    persistence: { level: Level; detail: string };
-    mobility: { level: Level; detail: string };
-    soilOrganisms: { level: Level; detail: string };
-    aquaticRiskOnSpill: { level: Level; detail: string; labelWarning?: LabelWarning };
-  };
-  reasons: string[];
-  usage: {
-    targetCropsAndPests: string;
-    dilution: string;
-    amountForPlot: string;
-    timing: string;
-    maxApplications: string;
-    method: string;
-    soilProtectionTips: string[];
-    spillPrevention: string[];
-  };
-  alternatives: string[];
-  sources: { title: string; url: string }[];
-};
+import { LABEL_WARNINGS, LEVELS, VERDICT_KINDS } from "../../domain/verdict";
 
 const str = { type: "string" } as const;
 const strArr = { type: "array", items: str } as const;
@@ -43,7 +7,7 @@ const level = {
   additionalProperties: false,
   required: ["level", "detail"],
   properties: {
-    level: { type: "string", enum: ["低", "中", "高", "不明"], description: "リスクの大きさ" },
+    level: { type: "string", enum: [...LEVELS], description: "リスクの大きさ" },
     detail: { type: "string", description: "根拠となる数値（DT50, Koc, LC50等）と出典の要約" },
   },
 } as const;
@@ -54,7 +18,7 @@ export const VERDICT_JSON_SCHEMA = {
   additionalProperties: false,
   required: ["verdict", "summary", "keyCautions", "product", "soilAssessment", "reasons", "usage", "alternatives", "sources"],
   properties: {
-    verdict: { type: "string", enum: ["許可", "条件付き許可", "不可", "判定不能"] },
+    verdict: { type: "string", enum: [...VERDICT_KINDS] },
     summary: { type: "string", description: "判定の要旨（2〜3文）" },
     keyCautions: {
       ...strArr,

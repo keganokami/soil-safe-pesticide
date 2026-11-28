@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { VerdictFile } from "@/lib/data";
-import type { Verdict } from "@/lib/verdict";
-import { safeHref } from "@/lib/validate";
+import type { VerdictFile } from "@/domain/published";
+import type { Verdict } from "@/domain/verdict";
+import { safeHref } from "@/domain/published";
 import { AlertTriangle, ChevronDown, ExternalLink, ShieldAlert } from "./icons";
 import { LEVEL_STYLE, VERDICT_STYLE } from "./verdict-style";
 

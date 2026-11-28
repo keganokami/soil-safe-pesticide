@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import { normalizeName, type Candidate, type PesticideDetail } from "../domain/registration";
 
 /**
  * 農林水産省「農薬登録情報提供システム」(https://pesticide.maff.go.jp/) からの取得。
@@ -6,26 +7,6 @@ import * as cheerio from "cheerio";
  */
 export const FAMIC_BASE = "https://pesticide.maff.go.jp";
 const UA = "soil-safe-pesticide/0.1 (+https://github.com/)";
-
-export type Candidate = {
-  registrationNumber: string;
-  type: string; // 農薬の種類
-  name: string; // 農薬の名称
-  toxicity: string; // 製剤毒性
-  url: string;
-};
-
-export type PesticideDetail = {
-  registrationNumber: string;
-  name: string;
-  url: string;
-  basic: Record<string, string>;
-  ingredients: { kind: string; name: string; concentration: string }[];
-  applicationTable: Record<string, string>[];
-};
-
-export const normalize = (s: string) =>
-  s.normalize("NFKC").replace(/\s+/g, " ").trim();
 
 class CookieJar {
   private store = new Map<string, string>();
@@ -65,7 +46,7 @@ const toFullWidth = (s: string) =>
  * FAMICの検索は半角/全角を区別するため、入力そのまま → 半角 → 全角 の順で試す。
  */
 export async function searchByName(name: string): Promise<Candidate[]> {
-  const variants = [...new Set([name, normalize(name), toFullWidth(normalize(name))])];
+  const variants = [...new Set([name, normalizeName(name), toFullWidth(normalizeName(name))])];
   for (const v of variants) {
     const found = await searchOnce(v);
     if (found.length) return found;
@@ -111,16 +92,16 @@ async function searchOnce(name: string): Promise<Candidate[]> {
     const href = $(tds[0]).find("a").attr("href");
     if (!href) return;
     out.push({
-      registrationNumber: normalize($(tds[0]).text()),
-      type: normalize($(tds[1]).text()),
-      name: normalize($(tds[2]).text()),
-      toxicity: normalize($(tds[3]).text()),
+      registrationNumber: normalizeName($(tds[0]).text()),
+      type: normalizeName($(tds[1]).text()),
+      name: normalizeName($(tds[2]).text()),
+      toxicity: normalizeName($(tds[3]).text()),
       url: new URL(href, FAMIC_BASE).toString(),
     });
   });
 
   // 完全一致を先頭に
-  const q = normalize(name);
+  const q = normalizeName(name);
   return out.sort((a, b) => Number(b.name === q) - Number(a.name === q));
 }
 
@@ -134,20 +115,20 @@ export async function getDetail(registrationNumber: string): Promise<PesticideDe
 
   const basic: Record<string, string> = {};
   $("table.default_table tr").each((_, tr) => {
-    const k = normalize($(tr).find("th").first().text());
-    const v = normalize($(tr).find("td").first().text());
+    const k = normalizeName($(tr).find("th").first().text());
+    const v = normalizeName($(tr).find("td").first().text());
     if (k) basic[k] = v;
   });
 
   const ingredients: PesticideDetail["ingredients"] = [];
   $("table.col2_table tbody tr").each((_, tr) => {
-    const kind = normalize($(tr).find("th:not(.sp_only)").first().text());
+    const kind = normalizeName($(tr).find("th:not(.sp_only)").first().text());
     const tds = $(tr).find("td");
     if (!kind || tds.length < 2) return;
     ingredients.push({
       kind,
-      name: normalize($(tds[0]).text()),
-      concentration: normalize($(tds[1]).text()),
+      name: normalizeName($(tds[0]).text()),
+      concentration: normalizeName($(tds[1]).text()),
     });
   });
 
@@ -157,14 +138,14 @@ export async function getDetail(registrationNumber: string): Promise<PesticideDe
     $(tr)
       .find("td[data-label]")
       .each((__, td) => {
-        row[normalize($(td).attr("data-label") ?? "")] = normalize($(td).text());
+        row[normalizeName($(td).attr("data-label") ?? "")] = normalizeName($(td).text());
       });
     if (Object.keys(row).length) applicationTable.push(row);
   });
 
   return {
     registrationNumber,
-    name: basic["農薬の名称"] ?? normalize($("h1").first().text()),
+    name: basic["農薬の名称"] ?? normalizeName($("h1").first().text()),
     url,
     basic,
     ingredients,
