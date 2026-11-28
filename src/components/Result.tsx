@@ -155,6 +155,9 @@ export function Result({ data }: { data: VerdictFile }) {
                     リスク{a.level}
                   </span>
                 </div>
+                {"labelWarning" in a && a.labelWarning && (
+                  <p className="mt-1 text-xs font-bold text-muted">ラベルの水産動植物の注意: {a.labelWarning}</p>
+                )}
                 <p className="mt-1 text-sm leading-relaxed text-stone-700">{a.detail}</p>
               </li>
             ))}

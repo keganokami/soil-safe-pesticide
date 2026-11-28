@@ -1,6 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AXES, CRITERIA_VERSION, GOAL, PREREQUISITES, REQUIRED_CAUTIONS, SCENE, SOURCES, SOURCE_RULES, VERDICT_RULES } from "@/lib/criteria";
+import {
+  AXES,
+  CONTACT_AGENT_GUIDE,
+  CRITERIA_VERSION,
+  GOAL,
+  PESTICIDE_KINDS,
+  PESTICIDE_KINDS_NOTE,
+  PREREQUISITES,
+  READY_TO_USE_CAUTIONS,
+  READY_TO_USE_DEF,
+  REQUIRED_CAUTIONS,
+  SCENE,
+  SOURCES,
+  SOURCE_RULES,
+  VERDICT_RULES,
+} from "@/lib/criteria";
 import { LEVEL_STYLE, VerdictChip } from "@/components/verdict-style";
 import { ChevronLeft, ExternalLink } from "@/components/icons";
 
@@ -37,6 +52,33 @@ export default function CriteriaPage() {
           </ul>
         </section>
 
+        <section aria-labelledby="kinds">
+          <h2 id="kinds" className="text-lg font-bold">農薬の分け方（有効成分による）</h2>
+          <dl className="mt-3 space-y-3">
+            {PESTICIDE_KINDS.map((k) => (
+              <div key={k.name} className="rounded-2xl border border-line bg-white p-4">
+                <dt className="font-bold">{k.name}</dt>
+                <dd className="mt-1 text-sm leading-relaxed">{k.desc}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-2 text-xs text-muted">※ {PESTICIDE_KINDS_NOTE}。気門封鎖剤・特定防除資材・生物農薬は「低懸念の資材」として扱います。</p>
+        </section>
+
+        <section aria-labelledby="rtu">
+          <h2 id="rtu" className="text-lg font-bold">そのまま使えるスプレーの扱い</h2>
+          <p className="mt-2 text-sm leading-relaxed">
+            {READY_TO_USE_DEF}は、薄める作業が無いため、容器を倒して濃い製品を排水溝に流してしまう心配が小さく、含まれる有効成分の量も少なめです。
+            そのため、成分の値だけで「川への影響が高い」などと出ても使用NGにはせず、次のこぼれ対策を守ることを条件に条件付きOKとします。
+            ただし、ラベルに「水産動植物に強い影響」とある製品は使用NGです。
+          </p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed">
+            {READY_TO_USE_CAUTIONS.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </section>
+
         <section aria-labelledby="pre">
           <h2 id="pre" className="text-lg font-bold">使える製品の前提</h2>
           <p className="mt-1 text-sm text-muted">どれか1つでも満たさない場合は使用NGです。</p>
@@ -55,7 +97,7 @@ export default function CriteriaPage() {
               "メーカーのラベルで「水産動植物」の注意事項を確認し、有効成分の値を公的機関・専門データベースで調査",
               "しきい値に当てはめて、各項目のリスクを「低・中・高・不明」で評価",
               "判定区分のルールを上から順に当てはめて、使用OK／条件付きOK／使用NG／判定不能を決定",
-              "毒物・劇物、除草剤、くん蒸剤、川への影響「高」などは、AIの判定に関係なくプログラムで使用NGにする（土壌生物「高」の使用OKは条件付きOKに下げる）",
+              "毒物・劇物、除草剤、くん蒸剤、ラベルで「強い影響」、薄めて使う製品の川への影響「高」などは、AIの判定に関係なくプログラムで使用NGにする（土壌生物「高」の使用OKは条件付きOKに下げる）",
             ].map((t, i) => (
               <li key={t} className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
@@ -129,6 +171,10 @@ export default function CriteriaPage() {
               <li key={t}>{t}</li>
             ))}
           </ul>
+          <p className="mt-3 text-sm leading-relaxed">
+            <strong>効き方に合わせた使い方: </strong>
+            {CONTACT_AGENT_GUIDE}。
+          </p>
         </section>
 
         <section aria-labelledby="research">
