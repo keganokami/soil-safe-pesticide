@@ -6,11 +6,11 @@ import { isIndexEntry, isSafeId, isVerdictFile, safeHref, type IndexEntry, type 
 import { Result } from "@/presentation/components/Result";
 import { ErrorBoundary } from "@/presentation/components/ErrorBoundary";
 import { VerdictChip } from "@/presentation/components/verdict-style";
+import { RequestCard } from "@/presentation/components/RequestCard";
 import { Skeleton } from "@/presentation/components/Skeleton";
-import { ChevronLeft, ChevronRight, ExternalLink, Search, Send, Sprout } from "@/presentation/components/icons";
-import { fetchJson } from "@/presentation/fetch-json";
-import { requestUrl } from "@/presentation/request-url";
-import { filterEntries } from "@/presentation/search";
+import { ChevronLeft, ChevronRight, ExternalLink, Search, Sprout } from "@/presentation/components/icons";
+import { HttpError, fetchJson } from "@/presentation/fetch-json";
+import { filterEntries, findExactEntry } from "@/presentation/search";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 // 要望・感想アンケート（未設定ならリンクを出さない）
@@ -29,6 +29,8 @@ export default function Home() {
   const [selected, setSelected] = useState<VerdictFile | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [ready, setReady] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   // 一覧の読み込み
@@ -43,6 +45,7 @@ export default function Home() {
   useEffect(() => {
     const sync = () => setSelectedId(idFromUrl());
     sync();
+    setReady(true);
     window.addEventListener("popstate", sync);
     return () => window.removeEventListener("popstate", sync);
   }, []);
@@ -56,13 +59,18 @@ export default function Home() {
     let alive = true;
     setLoadingDetail(true);
     setError(null);
+    setNotFound(false);
     fetchJson<unknown>(`${BASE}/data/verdicts/${encodeURIComponent(selectedId)}.json`)
       .then((d) => {
         if (!alive) return;
         if (!isVerdictFile(d) || d.id !== selectedId) throw new Error("データ形式が不正です");
         setSelected(d);
       })
-      .catch((e) => alive && setError(`判定結果を読み込めませんでした（${e.message}）`))
+      .catch((e) => {
+        if (!alive) return;
+        if (e instanceof HttpError && e.status === 404) setNotFound(true);
+        else setError(`判定結果を読み込めませんでした（${e.message}）`);
+      })
       .finally(() => alive && setLoadingDetail(false));
     window.scrollTo({ top: 0 });
     return () => {
@@ -122,9 +130,22 @@ export default function Home() {
       </header>
 
       <main className="mx-auto max-w-2xl px-4 pt-4">
-        {selectedId ? (
+        {!ready ? (
+          <Skeleton />
+        ) : selectedId ? (
           <>
             {errorBox}
+            {notFound && (
+              <div className="rounded-2xl border border-line bg-white p-5">
+                <p>この判定結果は、まだ反映されていないか、掲載を終了しました。</p>
+                <button
+                  onClick={() => navigate(null)}
+                  className="mt-3 min-h-11 cursor-pointer text-sm font-bold text-primary underline underline-offset-2"
+                >
+                  一覧へ戻る
+                </button>
+              </div>
+            )}
             {loadingDetail && !selected && <Skeleton />}
             {selected && (
               <ErrorBoundary
@@ -144,7 +165,7 @@ export default function Home() {
             </p>
 
             {/* まだ判定されていない商品 → リクエスト（常に見える位置に） */}
-            <RequestCard query={query.trim()} />
+            <RequestCard query={query.trim()} exact={index ? findExactEntry(index, query) : null} onOpen={navigate} />
 
             <label htmlFor="q" className="mt-6 mb-1.5 block text-sm font-bold">
               判定済みの商品から探す{index && <span className="ml-1 font-normal text-muted">（{index.length}件）</span>}
@@ -183,7 +204,7 @@ export default function Home() {
                         className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 transition-colors duration-200 hover:border-primary/40 active:bg-ok-soft/40"
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-bold">{e.name}</span>
+                          <span className="line-clamp-2 font-bold break-words">{e.name}</span>
                           <span className="block truncate text-xs text-muted">{e.pesticideType}</span>
                         </span>
                         <VerdictChip verdict={e.verdict} />
@@ -195,7 +216,13 @@ export default function Home() {
               </>
             )}
 
-            {index && results.length === 0 && (
+            {index && index.length === 0 && !query && (
+              <p className="rounded-2xl border border-dashed border-line px-4 py-5 text-center text-sm text-muted">
+                まだ判定済みの商品はありません。上のボタンからリクエストできます。
+              </p>
+            )}
+
+            {index && results.length === 0 && (index.length > 0 || query) && (
               <p className="rounded-2xl border border-dashed border-line px-4 py-5 text-center text-sm text-muted">
                 「{query}」はまだ判定されていません。上のボタンからリクエストできます。
               </p>
@@ -232,30 +259,5 @@ export default function Home() {
         </footer>
       </main>
     </div>
-  );
-}
-
-/** 未判定の商品のリクエスト導線。検索欄に入力した語はフォームに引き継ぐ */
-function RequestCard({ query }: { query: string }) {
-  const href = requestUrl(query);
-  if (!href) return null;
-  return (
-    <section aria-labelledby="req-title" className="mt-5 rounded-2xl border border-primary/25 bg-ok-soft/50 p-4">
-      <h2 id="req-title" className="font-bold text-primary-strong">
-        まだ判定されていない商品は？
-      </h2>
-      <p className="mt-1 text-sm leading-relaxed text-ink">
-        商品名を送ると自動で判定し、数分〜十数分でこのサイトに追加されます（登録不要・1分）。
-      </p>
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 font-bold text-white transition-colors duration-200 hover:bg-primary-strong"
-      >
-        <Send className="h-5 w-5 shrink-0" />
-        <span className="line-clamp-2 py-2 text-center break-all">{query ? `「${query}」をリクエスト` : "判定をリクエストする"}</span>
-      </a>
-    </section>
   );
 }
