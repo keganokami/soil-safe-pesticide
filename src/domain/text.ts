@@ -38,20 +38,27 @@ export type NgMode = "input" | "output";
 /** ひらがな→カタカナ（「ろはぴ」でも「ロハピ」に当たるように） */
 export const toKatakana = (s: string): string => s.replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
 
-const normalizeForNg = (s: string): string => toKatakana(s.normalize("NFKC").toLowerCase().replace(/[\s・._\-ー~〜*]/g, ""));
+const baseNg = (s: string): string => toKatakana(s.normalize("NFKC").toLowerCase().replace(/[\s・._\-~〜*]/g, ""));
+/** 長音「ー」まで取り除いた形（語の部分一致用） */
+const normalizeForNg = (s: string): string => baseNg(s).replace(/ー/g, "");
+
 const prep = (list: string[]): [string, string][] => list.map((w) => [w, normalizeForNg(w)]);
 const NG_SETS = { input: prep(NG_INPUT), output: prep(NG_OUTPUT) };
 
-// 「ー」を取り除くと「ダニガード」の中の「ニガ」に当たってしまうため、この語だけは「ー」を残し、
-// 別の語（ダニ…）の一部になる場合を除いて判定する。
+// NGワードに部分一致してしまう、農薬名・園芸用語の例外（先に取り除いてから判定する）。
+// 「マンコゼブ」（殺菌剤の成分。ジマンダイセン等）、「ミニガーデン」「ダニガード」（マダニガード等も含む）など。
+const BENIGN = ["マンコゼブ", "ミニガーデン", "ミニガーベラ", "ダニガード"];
+const BENIGN_RE_DASH = new RegExp(BENIGN.map(baseNg).join("|"), "g");
+const BENIGN_RE_STRIPPED = new RegExp(BENIGN.map(normalizeForNg).join("|"), "g");
+
+// 「ー」を取り除くと「ダニガ…」の中の「ニガ」に当たってしまうため、この語だけは「ー」を残して判定する
 const NIGGER = "ニガー";
-const NIGGER_RE = /(?<!ダ)ニガー/;
 
 /** NGワードを含むか（含む場合はその語を返す）。基本は正規化後の部分一致 */
 export function findNgWord(text: unknown, mode: NgMode = "input"): string | null {
   const raw = String(text ?? "");
-  const t = normalizeForNg(raw);
-  const nfkc = raw.normalize("NFKC");
-  const hit = NG_SETS[mode].find(([word, norm]) => (word === NIGGER ? NIGGER_RE.test(nfkc) : norm && t.includes(norm)));
+  const stripped = normalizeForNg(raw).replace(BENIGN_RE_STRIPPED, " ");
+  const withDash = baseNg(raw).replace(BENIGN_RE_DASH, " ");
+  const hit = NG_SETS[mode].find(([word, norm]) => (word === NIGGER ? withDash.includes(NIGGER) : norm && stripped.includes(norm)));
   return hit ? hit[0] : null;
 }

@@ -135,6 +135,7 @@ export function Result({ data }: { data: VerdictFile }) {
                 ] as const
               )
                 .filter(([, t]) => t)
+                .map(([k, raw]) => [k, toResidentWording(raw)] as const)
                 .map(([k, t]) => (
                   <div key={k}>
                     <dt className="font-bold text-muted">{k}</dt>
@@ -143,10 +144,10 @@ export function Result({ data }: { data: VerdictFile }) {
                 ))}
             </dl>
             {v.usage.soilProtectionTips.length > 0 && (
-              <SubList title="土壌を守るためのポイント" items={v.usage.soilProtectionTips} />
+              <SubList title="土壌を守るためのポイント" items={v.usage.soilProtectionTips.map(toResidentWording)} />
             )}
             {v.usage.spillPrevention.length > 0 && (
-              <SubList title="区画外へのこぼれ・流出対策" items={v.usage.spillPrevention} />
+              <SubList title="区画外へのこぼれ・流出対策" items={v.usage.spillPrevention.map(toResidentWording)} />
             )}
           </Section>
         )}

@@ -191,3 +191,18 @@ test("rejectKind is set for gate rejection and carries the issue", async () => {
   assert.equal(r.results[0].rejectKind, "off_topic");
   assert.equal(r.results[0].issue, 9);
 });
+
+test("a typo (no FAMIC match, AI says 判定不能) is rejected as unidentified and nothing is written", async () => {
+  const v = clone(base.verdict);
+  v.verdict = "判定不能";
+  v.product.isRegisteredPesticide = false;
+  v.product.agentKind = "化学剤";
+  const { store, files } = fakeStore();
+  const { agent } = fakeAgent({ verdict: () => v });
+  const log = fakeLogger();
+  const r = await generateVerdicts(makeDeps({ agent, store, log, requests: fakeRequests({ products: [{ name: "ロハビ" }] }) }), config());
+  assert.equal(r.results[0].status, "rejected");
+  assert.equal(r.results[0].rejectKind, "unidentified");
+  assert.equal(files.size, 0);
+  assert.ok(!log.lines.some((l) => l.includes("農薬登録が無い")));
+});

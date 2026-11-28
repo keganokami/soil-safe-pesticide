@@ -209,3 +209,21 @@ test("23: policy reasons use resident wording", () => {
   assert.ok(reasons.length > 0);
   for (const r of reasons) assert.ok(!/許可|不可/.test(r), r);
 });
+
+test("specific materials are recognised by ingredient/type only, not by product name", () => {
+  const mk = (name: string, type: string, ings: string[]) =>
+    synth((x) => {
+      x.product.isRegisteredPesticide = false;
+      x.product.name = name;
+      x.product.pesticideType = type;
+      x.product.activeIngredients = ings;
+    });
+  // name alone does not make it a specific material
+  assert.equal(ruleOutcome(null, mk("食酢入り虫よけ", "忌避剤", [])).rule, "categorical-ng");
+  assert.equal(ruleOutcome(null, mk("重曹スプレー", "雑貨", [])).rule, "categorical-ng");
+  // ingredient / type does
+  for (const ing of ["穀物酢", "醸造酢", "米酢", "酢酸", "重曹", "炭酸水素ナトリウム", "次亜塩素酸水"]) {
+    assert.notEqual(ruleOutcome(null, mk("調味料のような名前", "特定防除資材", [ing])).rule, "categorical-ng", ing);
+  }
+  assert.notEqual(ruleOutcome(null, mk("なにか", "天敵", [])).rule, "categorical-ng");
+});

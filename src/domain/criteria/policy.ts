@@ -11,7 +11,7 @@ export type Decision = { verdict: Verdict; override: Override | null };
 export const AI_ORIGINAL_PREFIX = "（AIの当初の見立て）";
 export const FUMIGANT_RE = /ダゾメット|クロルピクリン|ジクロロプロペン|D-D|カーバム|メタム|臭化メチル|ヨウ化メチル|メチルイソチオシアネート|くん蒸|燻蒸|土壌消毒/;
 export const METALDEHYDE_RE = /メタアルデヒド/;
-export const SPECIFIC_MATERIAL_RE = /食酢|重曹|炭酸水素ナトリウム|次亜塩素酸水|エチレン|天敵/;
+export const SPECIFIC_MATERIAL_RE = /食酢|穀物酢|醸造酢|米酢|酢酸|重曹|炭酸水素ナトリウム|次亜塩素酸水|エチレン|天敵/;
 export const LABEL_LEVEL = { 記載なし: "低", 影響: "中", 強い影響: "高" } as const;
 
 /** ラベルの区分が分かれば、川への影響の level をそれに合わせる（成分値より優先） */
@@ -39,7 +39,7 @@ export function categoricalNgReason(detail: PesticideDetail | null, v: Verdict):
   const kind = [b["用途"], b["農薬の種類"], b["剤型"], ...(detail?.ingredients ?? []).map((i) => i.name), ...v.product.activeIngredients, v.product.pesticideType]
     .filter(Boolean)
     .join(" ");
-  if (!detail && !v.product.isRegisteredPesticide && !SPECIFIC_MATERIAL_RE.test([v.product.name, v.product.pesticideType, ...v.product.activeIngredients].join(" ")))
+  if (!detail && !v.product.isRegisteredPesticide && !SPECIFIC_MATERIAL_RE.test([v.product.pesticideType, ...v.product.activeIngredients].join(" ")))
     return "農薬登録が無い製品のため（この基準では、農薬登録のある製品か特定防除資材に限ります）";
   if (/毒|劇/.test(b["製剤毒性"] ?? "")) return `製剤毒性が「${b["製剤毒性"]}」（毒物・劇物）のため。共用スペースでは普通物に限る基準です`;
   if (/除草/.test(`${b["用途"] ?? ""} ${b["農薬の種類"] ?? ""} ${v.product.pesticideType}`))

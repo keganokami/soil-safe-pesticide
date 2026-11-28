@@ -31,6 +31,8 @@ const BLOCKED_BODY =
 
 export function buildIssueReply(i: ReplyInput): { outcome: ReplyOutcome; body: string } {
   const { query, siteUrl } = i;
+  // 不適切な入力は、回数制限より先に扱う（制限中でも題名・本文を消してロックするため）
+  if (!query && i.rejectKind === "ng_word") return { outcome: "blocked", body: BLOCKED_BODY };
   if (i.limitReason) {
     return {
       outcome: "limited",
@@ -38,7 +40,6 @@ export function buildIssueReply(i: ReplyInput): { outcome: ReplyOutcome; body: s
     };
   }
   if (!query) {
-    if (i.rejectKind === "ng_word") return { outcome: "blocked", body: BLOCKED_BODY };
     if (i.rejectReason) {
       return {
         outcome: "rejected",
