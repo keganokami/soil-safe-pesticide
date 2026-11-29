@@ -1,6 +1,6 @@
 // 生成結果から Issue への返信本文を作る。
-import { VERDICT_LABEL } from "../domain/display";
-import { VERDICT_KINDS } from "../domain/verdict";
+import { VERDICT_LABEL, materialBadgeOf } from "../domain/display";
+import { VERDICT_KINDS, isMaterialCategory } from "../domain/verdict";
 import type { RunResult } from "./generate-verdicts";
 
 export type ReplyOutcome = "published" | "ambiguous" | "rejected" | "blocked" | "limited" | "failed";
@@ -27,7 +27,7 @@ export function parseRunResults(raw: unknown): RunResult[] {
 
 /** 対象外・NGワードなど、入力内容を Issue に残したくない場合の返信（入力は引用しない） */
 const BLOCKED_BODY =
-  "このリクエストは受け付けられませんでした。\n\nこのサービスは、日本で販売されている**農薬・園芸資材の商品名**の判定専用です。";
+  "このリクエストは受け付けられませんでした。\n\nこのサービスは、日本で販売されている**農薬・園芸資材（活力剤・肥料など）の商品名**の判定専用です。";
 
 export function buildIssueReply(i: ReplyInput): { outcome: ReplyOutcome; body: string } {
   const { query, siteUrl } = i;
@@ -43,7 +43,7 @@ export function buildIssueReply(i: ReplyInput): { outcome: ReplyOutcome; body: s
     if (i.rejectReason) {
       return {
         outcome: "rejected",
-        body: `このリクエストは受け付けられませんでした（${i.rejectReason}）。\n\nこのサービスは、日本で販売されている**農薬の商品名**の判定専用です。商品名を確認のうえ、フォームからもう一度リクエストしてください。`,
+        body: `このリクエストは受け付けられませんでした（${i.rejectReason}）。\n\nこのサービスは、日本で販売されている**農薬・園芸資材（活力剤・肥料など）の商品名**の判定専用です。商品名を確認のうえ、フォームからもう一度リクエストしてください。`,
       };
     }
     return { outcome: "failed", body: "受付処理でエラーが発生しました。管理者が確認します。" };
@@ -53,10 +53,12 @@ export function buildIssueReply(i: ReplyInput): { outcome: ReplyOutcome; body: s
   if (r.status === "generated" || r.status === "skipped") {
     const url = `${siteUrl}?id=${encodeURIComponent(r.id ?? "")}`;
     const label = r.verdict && (VERDICT_KINDS as readonly string[]).includes(r.verdict) ? VERDICT_LABEL[r.verdict] : (r.verdict ?? "");
+    const badge = isMaterialCategory(r.category) ? materialBadgeOf(r.category, "") : null;
+    const kind = badge ? `\n\n区分: ${badge.label}${badge.sub ? `（${badge.sub}）` : ""}` : "";
     const name = r.name && r.name !== query ? `「${r.name}」（リクエスト「${query}」）` : `「${query}」`;
     return {
       outcome: "published",
-      body: `${name}の判定が${r.status === "skipped" ? "すでにあります" : "完了しました"}。\n\n**判定: ${label}**\n\n結果ページ（注意点・使い方・出典）: ${url}\n\n※ サイトへの反映には数分かかることがあります。`,
+      body: `${name}の判定が${r.status === "skipped" ? "すでにあります" : "完了しました"}。\n\n**判定: ${label}**${kind}\n\n結果ページ（注意点・使い方・出典）: ${url}\n\n※ サイトへの反映には数分かかることがあります。`,
     };
   }
   if (r.status === "ambiguous") {
@@ -76,7 +78,7 @@ export function buildIssueReply(i: ReplyInput): { outcome: ReplyOutcome; body: s
     if (r.rejectKind === "off_topic" || r.rejectKind === "ng_word") return { outcome: "blocked", body: BLOCKED_BODY };
     return {
       outcome: "rejected",
-      body: `「${query}」は判定の対象外と判断しました（${r.message ?? "農薬の商品名として確認できませんでした"}）。サイトには掲載しません。\n\nこのサービスは、日本で販売されている**農薬・園芸資材の商品名**の判定専用です。正しい商品名がわかる場合は、ラベルの登録番号を添えて、フォームからもう一度リクエストしてください。`,
+      body: `「${query}」は判定の対象外と判断しました（${r.message ?? "農薬・園芸資材の商品名として確認できませんでした"}）。サイトには掲載しません。\n\nこのサービスは、日本で販売されている**農薬・園芸資材（活力剤・肥料など）の商品名**の判定専用です。正しい商品名がわかる場合は（農薬なら、ラベルの登録番号も添えて）、フォームからもう一度リクエストしてください。`,
     };
   }
   return { outcome: "failed", body: `「${query}」の判定中にエラーが発生しました。管理者が確認します。` };

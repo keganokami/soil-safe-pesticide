@@ -1,10 +1,10 @@
 // 判定の生成（ユースケース）。ポート経由で FAMIC・AI・保存先を使う。
 import { decideVerdict } from "../domain/criteria/policy";
-import { VERDICT_LABEL } from "../domain/display";
+import { VERDICT_LABEL, categoryOf, isPesticideSide } from "../domain/display";
 import { CRITERIA_VERSION } from "../domain/criteria/version";
 import { isFreshVerdict, isVerdictFile, type VerdictFile } from "../domain/published";
 import { checkProductName, type RejectKind } from "../domain/request";
-import type { VerdictKind } from "../domain/verdict";
+import type { MaterialCategory, VerdictKind } from "../domain/verdict";
 import { cleanText } from "../domain/text";
 import { collectEntries } from "./collect-entries";
 import type { RunConfig } from "./config";
@@ -22,6 +22,8 @@ export type RunResult = {
   /** 判定した製品の正式名（リクエストの語と違うことがある） */
   name?: string;
   verdict?: VerdictKind;
+  /** 資材の区分（判定が出たときだけ） */
+  category?: MaterialCategory;
   message?: string;
   candidates?: string[];
   rejectKind?: RejectKind;
@@ -91,7 +93,7 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
       const prev = forced ? null : await store.read(id).catch(() => null);
       // 期限内かつ現行の判定基準で作られたものは作り直さない（基準を改定したら自動で再判定）
       if (isVerdictFile(prev) && isFreshVerdict(prev, clock.now().getTime(), config.staleDays)) {
-        push({ status: "skipped", id, name: prev.verdict.product.name, verdict: prev.verdict.verdict, message: "判定済み" });
+        push({ status: "skipped", id, name: prev.verdict.product.name, verdict: prev.verdict.verdict, category: categoryOf(prev.verdict), message: "判定済み" });
         continue;
       }
 
@@ -119,7 +121,8 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
       // その番号で登録情報を引き直す。見つかれば正式な番号で扱い（既存の判定があればそれを案内）、
       // 適用表つきで判定し直す（適用表が無いと「そのまま使えるスプレー」などの判定ができないため）
       const aiRegNo = checked.verdict.product.registrationNumber?.trim() ?? "";
-      if (!detail && REG_NO_RE.test(aiRegNo)) {
+      // （登録農薬と申告されたものだけ。肥料の登録番号などを農薬の登録番号と取り違えないため）
+      if (!detail && REG_NO_RE.test(aiRegNo) && checked.verdict.product.isRegisteredPesticide) {
         const found = await registrations.getDetail(aiRegNo).catch(() => null);
         if (found) {
           log.report(`- 🔁 ${e.query}: 登録番号 ${aiRegNo} の登録情報で判定し直します`);
@@ -127,7 +130,7 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
           detail = found;
           const prev2 = await store.read(id).catch(() => null);
           if (isVerdictFile(prev2) && isFreshVerdict(prev2, clock.now().getTime(), config.staleDays)) {
-            push({ status: "skipped", id, name: prev2.verdict.product.name, verdict: prev2.verdict.verdict, message: "判定済み" });
+            push({ status: "skipped", id, name: prev2.verdict.product.name, verdict: prev2.verdict.verdict, category: categoryOf(prev2.verdict), message: "判定済み" });
             continue;
           }
           checked = sanitizeVerdict(await agent.run(buildVerdictRequest({ query: e.query, detail, req: e.req, model: config.model })), "generated");
@@ -138,20 +141,23 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
           }
         }
       }
-      // 製品を特定できず（FAMICに無く）AIも判定不能とした場合は公開しない。
-      // AI の当初の判定で見る（決定的ルールが「農薬登録が無い」として使用NGに直すと、表記ミスの入力が誤って掲載されるため）
-      if (!detail && checked.verdict.verdict === "判定不能") {
-        log.report(`- 🚫 ${e.query} (${id}): 未登録かつ判定不能のため公開しない`);
+      // 製品を特定できず（FAMICに無く）AIも特定できていない場合は公開しない。
+      // AI の当初の判定で見る（決定的ルールが使用NGに直すと、表記ミスの入力が誤って掲載されるため）。
+      // 農薬以外の資材が成分の非公表で判定不能になった場合は、製品を特定できているので公開する
+      const aiCategory = checked.verdict.product.materialCategory;
+      const aiPesticideSide = aiCategory === undefined || isPesticideSide(aiCategory);
+      if (!detail && (checked.verdict.product.identified === false || (checked.verdict.verdict === "判定不能" && aiPesticideSide))) {
+        log.report(`- 🚫 ${e.query} (${id}): 製品を特定できないため公開しない`);
         push({ status: "rejected", message: "製品を特定できませんでした", rejectKind: "unidentified" });
         continue;
       }
-      // 決定的ルール（毒物・劇物、除草剤、くん蒸剤、川リスク高など）は AI の判定より優先する
-      const decision = decideVerdict(detail, checked.verdict);
+      // 決定的ルール（区分ごとの基準・毒物・劇物、除草剤、くん蒸剤、川リスク高など）は AI の判定より優先する
+      const decision = decideVerdict(detail, checked.verdict, { crops: e.req?.crops });
       if (decision.override) {
         log.report(`- ⚖️ ${e.query} (${id}): 基準により「${VERDICT_LABEL[decision.override.to]}」に補正（${decision.override.reason}）`);
       }
       const verdict = decision.verdict;
-      if (!detail && verdict.verdict === "判定不能") {
+      if (!detail && verdict.verdict === "判定不能" && isPesticideSide(categoryOf(verdict))) {
         log.report(`- 🚫 ${e.query} (${id}): 未登録かつ判定不能のため公開しない`);
         push({ status: "rejected", message: "製品を特定できませんでした", rejectKind: "unidentified" });
         continue;
@@ -168,7 +174,7 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
       };
       await store.write(id, out);
       log.report(`- ✅ ${e.query} (${id}): ${verdict.verdict}`);
-      push({ status: "generated", id, name: verdict.product.name, verdict: verdict.verdict });
+      push({ status: "generated", id, name: verdict.product.name, verdict: verdict.verdict, category: categoryOf(verdict) });
       generated++;
     } catch (err) {
       log.report(`- ❌ ${e.query} (${id}): ${errMessage(err)}`);

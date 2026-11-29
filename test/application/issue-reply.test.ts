@@ -79,3 +79,20 @@ test("form users are told to re-request via the form, not to open or edit an Iss
   const rej = buildIssueReply({ ...base, query: "", rejectKind: "invalid_input", rejectReason: "長すぎます" });
   assert.ok(!rej.body.includes("新しくIssue"));
 });
+
+test("返信は「農薬・園芸資材」と書き、判定済みの返信に区分の行を入れる", () => {
+  const pub = buildIssueReply({ ...base, results: [gen({ category: "農薬以外の資材" })] });
+  assert.ok(pub.body.includes("区分: 農薬以外（活力剤・肥料など）"));
+  const pest = buildIssueReply({ ...base, results: [gen({ category: "農薬" })] });
+  assert.ok(pest.body.includes("区分: 農薬"));
+  const none = buildIssueReply({ ...base, results: [gen()] });
+  assert.ok(!none.body.includes("区分:"));
+  const bad = buildIssueReply({ ...base, results: [gen({ category: "なにか" as never })] });
+  assert.ok(!bad.body.includes("区分:"));
+  const blocked = buildIssueReply({ ...base, query: "", rejectKind: "ng_word", rejectReason: "x" });
+  assert.ok(blocked.body.includes("農薬・園芸資材"));
+  const rej = buildIssueReply({ ...base, query: "", rejectKind: "invalid_input", rejectReason: "長すぎます" });
+  assert.ok(rej.body.includes("農薬・園芸資材"));
+  // 内部の区分名（許可・不可）は出さない
+  for (const b of [pub.body, pest.body, blocked.body, rej.body]) assert.equal(/(?<!使用)許可|不可(?![欠能])/.exec(b.replace("条件付き許可", "")), null);
+});

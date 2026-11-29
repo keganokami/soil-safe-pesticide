@@ -204,5 +204,9 @@ export function decideVerdict(detail: PesticideDetail | null, ai: Verdict, ctx?:
   }
   const override: Override | null = to ? { from: k, to, rule: o.rule, reason: o.reason ?? "" } : null;
   const v1 = override ? applyOverride(v0, override) : v0;
-  return { verdict: pesticideSide ? ensureDilutionCaution(detail, v1) : ensureMaterialCautions(v1), override };
+  if (!pesticideSide) return { verdict: ensureMaterialCautions(v1), override };
+  // 農薬・特定防除資材には農薬以外の資材の評価を残さない（区分の記録を混ぜない）
+  const { materialAssessment, ...rest } = ensureDilutionCaution(detail, v1);
+  void materialAssessment;
+  return { verdict: rest, override };
 }
