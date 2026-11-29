@@ -206,3 +206,31 @@ test("a typo (no FAMIC match, AI says 判定不能) is rejected as unidentified 
   assert.equal(files.size, 0);
   assert.ok(!log.lines.some((l) => l.includes("農薬登録が無い")));
 });
+
+test("a typo with no FAMIC match but an AI-identified registration number is re-resolved to that number", async () => {
+  const { store, files } = fakeStore();
+  const { agent, calls } = fakeAgent({ verdict: () => base.verdict });
+  const r = await generateVerdicts(
+    makeDeps({ agent, store, registrations: fakeRegistrations({ candidates: [], details: { "24181": base.detail! } }), requests: fakeRequests({ products: [{ name: "ろはぴい" }] }) }),
+    config(),
+  );
+  assert.equal(r.results[0].status, "generated");
+  assert.equal(r.results[0].id, "24181");
+  assert.deepEqual([...files.keys()], ["24181"]);
+  // ゲート → 番号なしの判定 → 登録情報つきの判定し直し
+  assert.deepEqual(calls.map((c) => c.kind), ["gate", "verdict", "verdict"]);
+  assert.ok(files.get("24181") && (files.get("24181") as { detail: unknown }).detail);
+});
+
+test("a typo that resolves to an already-judged product points to the existing verdict", async () => {
+  const { store, files } = fakeStore({ "24181": freshFile() });
+  const { agent, calls } = fakeAgent({ verdict: () => base.verdict });
+  const r = await generateVerdicts(
+    makeDeps({ agent, store, registrations: fakeRegistrations({ candidates: [], details: { "24181": base.detail! } }), requests: fakeRequests({ products: [{ name: "ろはぴい" }] }) }),
+    config(),
+  );
+  assert.equal(r.results[0].status, "skipped");
+  assert.equal(r.results[0].id, "24181");
+  assert.deepEqual([...files.keys()], ["24181"]);
+  assert.equal(calls.filter((c) => c.kind === "verdict").length, 1);
+});
