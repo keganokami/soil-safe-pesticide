@@ -6,7 +6,7 @@ import { EMPTY_USAGE, REQUIRED_AXIS_KEYS, isUsable, type Verdict, type VerdictKi
 import { classifyMaterial, SPECIFIC_MATERIAL_RE } from "./material";
 import {
   DILUTION_CAUTIONS, MATERIAL_DILUTION_CAUTIONS, MATERIAL_DILUTION_REASON, MATERIAL_SOLID_CAUTIONS, MATERIAL_SOLID_REASON,
-  MATERIAL_CLAIM_UNKNOWN_REASON, MATERIAL_UNKNOWN_REASON, NON_PESTICIDE_PEST_CAUTION, PENDING_SOIL_CAUTION, R_CLAIM, R_PENDING, R_UNCLASSIFIED, type RuleId,
+  MATERIAL_CLAIM_UNKNOWN_REASON, MATERIAL_UNKNOWN_REASON, NON_PESTICIDE_PEST_CAUTION, PENDING_SOIL_CAUTION, R_CLAIM, R_PENDING, R_UNCLASSIFIED, R_UNREGISTERED_CLAIMED, type RuleId,
 } from "./text";
 
 export type RuleOutcome = { rule: RuleId; verdict: VerdictKind; reason: string | null };
@@ -123,9 +123,9 @@ export function materialRuleOutcome(v: Verdict): RuleOutcome {
 
 /** 区分ごとにルールを振り分ける。crops は利用者の補足（使いたい作物・困っている虫や病気） */
 export function ruleOutcome(detail: PesticideDetail | null, v: Verdict, crops?: string): RuleOutcome {
-  const { category, useIntent, unclassified } = classifyMaterial(detail, v, crops);
+  const { category, useIntent, unclassified, claimedPesticide } = classifyMaterial(detail, v, crops);
   if (isPesticideSide(category)) return pesticideRuleOutcome(detail, v);
-  if (category === "防除をうたう未登録品") return ng(unclassified ? R_UNCLASSIFIED : R_CLAIM);
+  if (category === "防除をうたう未登録品") return ng(claimedPesticide ? R_UNREGISTERED_CLAIMED : unclassified ? R_UNCLASSIFIED : R_CLAIM);
   if (category === "指定保留資材" && useIntent === "病害虫対策") return ng(R_PENDING);
   return materialRuleOutcome(v);
 }
@@ -167,7 +167,7 @@ function materialNeeds(dilution: string | undefined): CautionNeed[] {
   if (dilution === "粒・固形・粉") {
     return [
       { ok: (c) => /混ぜ込|地表.*残さない/.test(c), text: MATERIAL_SOLID_CAUTIONS[0] },
-      { ok: (c) => /大雨|雨の(直)?前|予報/.test(c), text: MATERIAL_SOLID_CAUTIONS[1] },
+      { ok: (c) => /大雨|雨の(直)?前|雨が降る前|降雨の前/.test(c), text: MATERIAL_SOLID_CAUTIONS[1] },
       { ok: (c) => /側溝|雨水桝/.test(c), text: MATERIAL_SOLID_CAUTIONS[1] },
     ];
   }
@@ -209,18 +209,22 @@ export function ensureMaterialCautions(v: Verdict): Verdict {
   }
   const front = missingFront(kept) && frontText ? [frontText] : [];
   const back = missingTexts(kept);
-  if (!front.length && !back.length && kept.length === base.length) return v;
-  return { ...v, keyCautions: [...front, ...kept, ...back] };
+  // 「病害虫対策には使わない」は先頭に並べる（AI が書いたものも）
+  const ordered = frontText !== null ? [...kept.filter((c) => PEST_CAUTION_RE.test(c)), ...kept.filter((c) => !PEST_CAUTION_RE.test(c))] : kept;
+  const result = [...front, ...ordered, ...back];
+  if (result.length === base.length && result.every((c, i) => c === base[i])) return v;
+  return { ...v, keyCautions: result };
 }
 
 /** AI の判定にルールを当てはめる。コードは AI より厳しい区分にだけ直し、緩めることはしない */
 export function decideVerdict(detail: PesticideDetail | null, ai: Verdict, ctx?: { crops?: string }): Decision {
   // 区分と目的はコードが決め直す（AIの申告は参考。決定はコードの値で上書きする）
   const { category, useIntent } = classifyMaterial(detail, ai, ctx?.crops);
-  const classified: Verdict = { ...ai, product: { ...ai.product, materialCategory: category, useIntent } };
   const pesticideSide = isPesticideSide(category);
-  const v0 = pesticideSide ? syncLabelLevel(classified) : classified;
-  const o = ruleOutcome(detail, v0, ctx?.crops);
+  // ルールは AI の申告のまま（区分の理由を正しく選ぶため）に当てはめ、結果にはコードが決めた区分を入れる
+  const aiSynced = pesticideSide ? syncLabelLevel(ai) : ai;
+  const o = ruleOutcome(detail, aiSynced, ctx?.crops);
+  const v0: Verdict = { ...aiSynced, product: { ...aiSynced.product, materialCategory: category, useIntent } };
   const k = v0.verdict;
   let to: VerdictKind | null = null;
   if (o.rule === "categorical-ng") {
