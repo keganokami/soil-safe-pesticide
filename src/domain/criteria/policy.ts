@@ -1,8 +1,13 @@
 // 決定的ルール（AIの判定より優先）。登録情報と AI の評価から機械的に決められるものだけ。
 // 判定区分の決め方は text.ts の VERDICT_RULES と同じ順（categorical-ng → undeterminable → data-ng → permit → conditional）。
+import { isPesticideSide } from "../display";
 import { NON_SPRAY_FORMULATION_RE, formulationOf, isDilutedProduct, isReadyToUseSpray, type PesticideDetail } from "../registration";
 import { EMPTY_USAGE, REQUIRED_AXIS_KEYS, isUsable, type Verdict, type VerdictKind } from "../verdict";
-import { DILUTION_CAUTIONS, type RuleId } from "./text";
+import { classifyMaterial, SPECIFIC_MATERIAL_RE } from "./material";
+import {
+  DILUTION_CAUTIONS, MATERIAL_DILUTION_CAUTIONS, MATERIAL_DILUTION_REASON, MATERIAL_SOLID_CAUTIONS, MATERIAL_SOLID_REASON,
+  MATERIAL_UNKNOWN_REASON, NON_PESTICIDE_PEST_CAUTION, PENDING_SOIL_CAUTION, R_CLAIM, R_PENDING, type RuleId,
+} from "./text";
 
 export type RuleOutcome = { rule: RuleId; verdict: VerdictKind; reason: string | null };
 export type Override = { from: VerdictKind; to: VerdictKind; rule: RuleId; reason: string };
@@ -11,7 +16,7 @@ export type Decision = { verdict: Verdict; override: Override | null };
 export const AI_ORIGINAL_PREFIX = "（AIの当初の見立て）";
 export const FUMIGANT_RE = /ダゾメット|クロルピクリン|ジクロロプロペン|D-D|カーバム|メタム|臭化メチル|ヨウ化メチル|メチルイソチオシアネート|くん蒸|燻蒸|土壌消毒/;
 export const METALDEHYDE_RE = /メタアルデヒド/;
-export const SPECIFIC_MATERIAL_RE = /食酢|穀物酢|醸造酢|米酢|重曹|炭酸水素ナトリウム|次亜塩素酸水|エチレン|天敵/;
+export { SPECIFIC_MATERIAL_RE };
 export const LABEL_LEVEL = { 記載なし: "低", 影響: "中", 強い影響: "高" } as const;
 
 /** ラベルの区分が分かれば、川への影響の level をそれに合わせる（成分値より優先） */
@@ -39,8 +44,6 @@ export function categoricalNgReason(detail: PesticideDetail | null, v: Verdict):
   const kind = [b["用途"], b["農薬の種類"], b["剤型"], ...(detail?.ingredients ?? []).map((i) => i.name), ...v.product.activeIngredients, v.product.pesticideType]
     .filter(Boolean)
     .join(" ");
-  if (!detail && !v.product.isRegisteredPesticide && !SPECIFIC_MATERIAL_RE.test([v.product.pesticideType, ...v.product.activeIngredients].join(" ")))
-    return "農薬登録が無い製品のため（この基準では、農薬登録のある製品か特定防除資材に限ります）";
   if (/毒|劇/.test(b["製剤毒性"] ?? "")) return `製剤毒性が「${b["製剤毒性"]}」（毒物・劇物）のため。共用スペースでは普通物に限る基準です`;
   if (/除草/.test(`${b["用途"] ?? ""} ${b["農薬の種類"] ?? ""} ${v.product.pesticideType}`))
     return "除草剤のため。マンションの植栽に飛散・移行するおそれがあり、この基準では使いません";
@@ -86,8 +89,8 @@ export function permitBlocker(detail: PesticideDetail | null, v: Verdict): strin
   return "必須3項目（川への影響・土壌移動性・土壌残留性）がすべて「低」ではないため、条件付きOKにしています";
 }
 
-/** ルールを上から順に当てはめた結果。v はラベル補正（syncLabelLevel）済みであること */
-export function ruleOutcome(detail: PesticideDetail | null, v: Verdict): RuleOutcome {
+/** 農薬・特定防除資材の、ルールを上から順に当てはめた結果。v はラベル補正（syncLabelLevel）済みであること */
+export function pesticideRuleOutcome(detail: PesticideDetail | null, v: Verdict): RuleOutcome {
   const cat = categoricalNgReason(detail, v);
   if (cat) return { rule: "categorical-ng", verdict: "不可", reason: cat };
   const und = undeterminableReason(v);
@@ -97,6 +100,31 @@ export function ruleOutcome(detail: PesticideDetail | null, v: Verdict): RuleOut
   const blocker = permitBlocker(detail, v);
   if (blocker) return { rule: "conditional", verdict: "条件付き許可", reason: blocker };
   return { rule: "permit", verdict: "許可", reason: null };
+}
+
+const ng = (reason: string): RuleOutcome => ({ rule: "categorical-ng", verdict: "不可", reason });
+
+/** 農薬以外の資材の簡易基準（川・土の3軸は使わない。成分の公開状況・防除をうたっていないか・薄め方とこぼれの注意で決める） */
+export function materialRuleOutcome(v: Verdict): RuleOutcome {
+  const m = v.materialAssessment;
+  if (m?.poisonous === "毒物・劇物に該当") return ng("毒物・劇物に当たる成分を含むため。住民が通る共用スペースでは使いません");
+  if (m?.aquaticNotice === "強い注意あり") return ng("ラベルに水生生物への強い注意書きがあるため。雨水が直接川へ流れる場所では使いません");
+  if (!m || m.disclosure === "非公表") return { rule: "undeterminable", verdict: "判定不能", reason: "成分がまったく公表されていないため" };
+  const known = m.origin === "植物・食品由来" || m.origin === "肥料の登録・届出あり";
+  if (known && m.dilution === "そのまま使う" && m.poisonous === "該当しない") return { rule: "permit", verdict: "許可", reason: null };
+  const cond = (reason: string): RuleOutcome => ({ rule: "conditional", verdict: "条件付き許可", reason });
+  if (m.dilution === "粒・固形・粉") return cond(MATERIAL_SOLID_REASON);
+  if (m.dilution === "薄めて使う") return cond(MATERIAL_DILUTION_REASON);
+  return cond(MATERIAL_UNKNOWN_REASON);
+}
+
+/** 区分ごとにルールを振り分ける。crops は利用者の補足（使いたい作物・困っている虫や病気） */
+export function ruleOutcome(detail: PesticideDetail | null, v: Verdict, crops?: string): RuleOutcome {
+  const { category, useIntent } = classifyMaterial(detail, v, crops);
+  if (isPesticideSide(category)) return pesticideRuleOutcome(detail, v);
+  if (category === "防除をうたう未登録品") return ng(R_CLAIM);
+  if (category === "指定保留資材" && useIntent === "病害虫対策") return ng(R_PENDING);
+  return materialRuleOutcome(v);
 }
 
 /** 薄めて使う製品を使用OK・条件付きOKにするときは、希釈作業の注意を必ず入れる */
@@ -119,10 +147,53 @@ function applyOverride(v: Verdict, o: Override): Verdict {
   return { ...base, summary: `判定基準により、条件付きOKとしています。${o.reason}。` };
 }
 
+const PEST_CAUTION_RE = /病害虫対策には使わない/;
+
+/**
+ * 農薬以外の資材を使用OK・条件付きOKにするときの「必ず守ること」。上限は6件。
+ * 必須の注意（先頭に入れるもの・不足分）を先に確保し、残りの枠にAIの注意を入れる
+ */
+export function ensureMaterialCautions(v: Verdict): Verdict {
+  if (!isUsable(v.verdict)) return v;
+  const base = v.keyCautions ?? [];
+  const front: string[] = [];
+  const back: string[] = [];
+  const category = v.product.materialCategory;
+  if (category === "指定保留資材" && !base.some((c) => PEST_CAUTION_RE.test(c))) front.push(PENDING_SOIL_CAUTION);
+  if (category === "農薬以外の資材" && v.product.useIntent === "病害虫対策" && !base.some((c) => PEST_CAUTION_RE.test(c))) front.push(NON_PESTICIDE_PEST_CAUTION);
+  const dilution = v.materialAssessment?.dilution;
+  const needs: { re: RegExp; text: string }[] =
+    dilution === "薄めて使う"
+      ? [{ re: /トレ[イー]/, text: MATERIAL_DILUTION_CAUTIONS[0] }, { re: /富栄養|濃くしない/, text: MATERIAL_DILUTION_CAUTIONS[1] }]
+      : dilution === "粒・固形・粉"
+        ? [{ re: /混ぜ込/, text: MATERIAL_SOLID_CAUTIONS[0] }, { re: /雨/, text: MATERIAL_SOLID_CAUTIONS[1] }]
+        : [];
+  for (const n of needs) if (!base.some((c) => n.re.test(c))) back.push(n.text);
+  if (!front.length && !back.length) return v;
+  // 6件に収める。必須の観点を満たすAIの注意は残し、それ以外を後ろから削る
+  const kept = [...base];
+  const room = Math.max(0, 6 - front.length - back.length);
+  while (kept.length > room) {
+    let drop = -1;
+    for (let i = kept.length - 1; i >= 0; i--) {
+      if (!needs.some((n) => n.re.test(kept[i]))) {
+        drop = i;
+        break;
+      }
+    }
+    kept.splice(drop < 0 ? kept.length - 1 : drop, 1);
+  }
+  return { ...v, keyCautions: [...front, ...kept, ...back] };
+}
+
 /** AI の判定にルールを当てはめる。コードは AI より厳しい区分にだけ直し、緩めることはしない */
-export function decideVerdict(detail: PesticideDetail | null, ai: Verdict): Decision {
-  const v0 = syncLabelLevel(ai);
-  const o = ruleOutcome(detail, v0);
+export function decideVerdict(detail: PesticideDetail | null, ai: Verdict, ctx?: { crops?: string }): Decision {
+  // 区分と目的はコードが決め直す（AIの申告は参考。決定はコードの値で上書きする）
+  const { category, useIntent } = classifyMaterial(detail, ai, ctx?.crops);
+  const classified: Verdict = { ...ai, product: { ...ai.product, materialCategory: category, useIntent } };
+  const pesticideSide = isPesticideSide(category);
+  const v0 = pesticideSide ? syncLabelLevel(classified) : classified;
+  const o = ruleOutcome(detail, v0, ctx?.crops);
   const k = v0.verdict;
   let to: VerdictKind | null = null;
   if (o.rule === "categorical-ng") {
@@ -133,5 +204,5 @@ export function decideVerdict(detail: PesticideDetail | null, ai: Verdict): Deci
   }
   const override: Override | null = to ? { from: k, to, rule: o.rule, reason: o.reason ?? "" } : null;
   const v1 = override ? applyOverride(v0, override) : v0;
-  return { verdict: ensureDilutionCaution(detail, v1), override };
+  return { verdict: pesticideSide ? ensureDilutionCaution(detail, v1) : ensureMaterialCautions(v1), override };
 }

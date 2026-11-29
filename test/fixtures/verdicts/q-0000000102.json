@@ -1,0 +1,84 @@
+{
+  "id": "q-0000000102",
+  "query": "そのまま使える液肥ソフト",
+  "generatedAt": "2026-11-29T00:00:00.000Z",
+  "model": "fixture",
+  "criteriaVersion": 7,
+  "detail": null,
+  "verdict": {
+    "verdict": "許可",
+    "summary": "肥料の登録がある、そのまま使える液体肥料です。",
+    "keyCautions": [
+      "製品ラベルの使い方を守る"
+    ],
+    "product": {
+      "name": "そのまま使える液肥ソフト",
+      "registrationNumber": "",
+      "registrant": "架空メーカー",
+      "pesticideType": "液体肥料",
+      "activeIngredients": [
+        "窒素",
+        "リン酸",
+        "カリ"
+      ],
+      "isRegisteredPesticide": false,
+      "agentKind": "化学剤",
+      "materialCategory": "農薬以外の資材",
+      "useIntent": "土づくり・生育",
+      "identified": true
+    },
+    "materialAssessment": {
+      "materialType": "化学肥料",
+      "disclosure": "全成分公表",
+      "origin": "肥料の登録・届出あり",
+      "dilution": "そのまま使う",
+      "poisonous": "該当しない",
+      "aquaticNotice": "注意なし",
+      "controlClaim": "うたっていない",
+      "detail": "架空の製品のため、成分表示は試験用の記述です"
+    },
+    "soilAssessment": {
+      "persistence": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "mobility": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "soilOrganisms": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "aquaticRiskOnSpill": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません",
+        "labelWarning": "確認できず"
+      }
+    },
+    "reasons": [
+      "成分が公表され、肥料の登録があり、そのまま使える低濃度の製品のため使用OKです"
+    ],
+    "usage": {
+      "targetCropsAndPests": "鉢・プランターの野菜や花",
+      "dilution": "ラベルのとおり",
+      "amountForPlot": "ラベルの量を守る",
+      "timing": "ラベルのとおり",
+      "maxApplications": "ラベルのとおり",
+      "method": "ラベルのとおり",
+      "soilProtectionTips": [
+        "土に直接かけすぎない"
+      ],
+      "spillPrevention": [
+        "区画の外にこぼさない"
+      ]
+    },
+    "alternatives": [],
+    "sources": [
+      {
+        "title": "メーカーの製品ページ（架空）",
+        "url": "https://example.com/q-0000000102"
+      }
+    ]
+  }
+}

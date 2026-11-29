@@ -1,0 +1,76 @@
+{
+  "id": "q-0000000106",
+  "query": "ひみつの活力水",
+  "generatedAt": "2026-11-29T00:00:00.000Z",
+  "model": "fixture",
+  "criteriaVersion": 7,
+  "detail": null,
+  "verdict": {
+    "verdict": "判定不能",
+    "summary": "成分が公表されていないため、判定できません。",
+    "keyCautions": [
+      "成分が公表されるまで使わない"
+    ],
+    "product": {
+      "name": "ひみつの活力水",
+      "registrationNumber": "",
+      "registrant": "架空メーカー",
+      "pesticideType": "植物活力剤",
+      "activeIngredients": [],
+      "isRegisteredPesticide": false,
+      "agentKind": "化学剤",
+      "materialCategory": "農薬以外の資材",
+      "useIntent": "土づくり・生育",
+      "identified": true
+    },
+    "materialAssessment": {
+      "materialType": "活力剤",
+      "disclosure": "非公表",
+      "origin": "その他・不明",
+      "dilution": "不明",
+      "poisonous": "不明",
+      "aquaticNotice": "確認できず",
+      "controlClaim": "不明",
+      "detail": "架空の製品のため、成分表示は試験用の記述です"
+    },
+    "soilAssessment": {
+      "persistence": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "mobility": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "soilOrganisms": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "aquaticRiskOnSpill": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません",
+        "labelWarning": "確認できず"
+      }
+    },
+    "reasons": [
+      "成分がまったく公表されていないため"
+    ],
+    "usage": {
+      "targetCropsAndPests": "",
+      "dilution": "",
+      "amountForPlot": "",
+      "timing": "",
+      "maxApplications": "",
+      "method": "",
+      "soilProtectionTips": [],
+      "spillPrevention": []
+    },
+    "alternatives": [],
+    "sources": [
+      {
+        "title": "メーカーの製品ページ（架空）",
+        "url": "https://example.com/q-0000000106"
+      }
+    ]
+  }
+}

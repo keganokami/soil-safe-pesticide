@@ -226,6 +226,9 @@ test("specific materials are recognised by ingredient/type only, not by product 
     assert.notEqual(ruleOutcome(null, mk("調味料のような名前", "特定防除資材", [ing])).rule, "categorical-ng", ing);
   }
   assert.notEqual(ruleOutcome(null, mk("なにか", "天敵", [])).rule, "categorical-ng");
-  // 木酢液は特定防除資材ではない（「酢酸を含む」と書かれても除外しない）
-  assert.equal(ruleOutcome(null, mk("木酢液", "雑貨", ["酢酸を含む"])).rule, "categorical-ng");
+  // 木酢液は特定防除資材ではない（「酢酸を含む」と書かれても除外しない）。第7版では、病害虫の目的が無ければ使用NGにはならない
+  const moku = mk("木酢液", "雑貨", ["酢酸を含む"]);
+  assert.notEqual(ruleOutcome(null, moku).rule, "categorical-ng");
+  assert.equal(ruleOutcome(null, moku, "ミニトマトのアブラムシ").rule, "categorical-ng");
+  assert.equal(ruleOutcome(null, moku, "プランターの土づくり").verdict, "判定不能"); // 評価項目が無いので判定不能（安全側）
 });

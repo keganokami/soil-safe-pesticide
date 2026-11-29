@@ -2,9 +2,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { PesticideDetail } from "../src/domain/registration";
 import type { VerdictFile } from "../src/domain/published";
-import type { Verdict, Level, LabelWarning, AgentKind } from "../src/domain/verdict";
+import type { Verdict, Level, LabelWarning, AgentKind, MaterialAssessment, MaterialCategory, UseIntent } from "../src/domain/verdict";
 
-export const FIXTURE_IDS = ["21501", "22506", "22801", "23478", "24181", "24213", "4962"] as const;
+export const PESTICIDE_FIXTURE_IDS = ["21501", "22506", "22801", "23478", "24181", "24213", "4962"] as const;
+/** 農薬以外の資材（架空の製品。第7版） */
+export const MATERIAL_FIXTURE_IDS = ["q-0000000101", "q-0000000102", "q-0000000103", "q-0000000104", "q-0000000105", "q-0000000106", "q-0000000107"] as const;
+export const FIXTURE_IDS = [...PESTICIDE_FIXTURE_IDS, ...MATERIAL_FIXTURE_IDS] as const;
 
 export const loadFixture = (id: string): VerdictFile =>
   JSON.parse(readFileSync(path.join(process.cwd(), "test/fixtures/verdicts", `${id}.json`), "utf8")) as VerdictFile;
@@ -54,4 +57,20 @@ export function makeDetail(o: { basic?: Record<string, string>; rows?: Record<st
     ingredients: [],
     applicationTable: o.rows ?? [],
   };
+}
+
+/** 農薬以外の資材のフィクスチャの評価項目を書き換える */
+export function setMaterial(v: Verdict, o: Partial<MaterialAssessment>): Verdict {
+  const c = clone(v);
+  if (!c.materialAssessment) throw new Error("materialAssessment が無い");
+  Object.assign(c.materialAssessment, o);
+  return c;
+}
+
+export function setCategory(v: Verdict, category: MaterialCategory | undefined, intent?: UseIntent): Verdict {
+  const c = clone(v);
+  if (category === undefined) delete c.product.materialCategory;
+  else c.product.materialCategory = category;
+  if (intent !== undefined) c.product.useIntent = intent;
+  return c;
 }
