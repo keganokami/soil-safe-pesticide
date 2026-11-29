@@ -1,4 +1,7 @@
-import { AGENT_KINDS, LABEL_WARNINGS, LEVELS, VERDICT_KINDS } from "../../domain/verdict";
+import {
+  AGENT_KINDS, AQUATIC_NOTICES, CONTROL_CLAIMS, DILUTIONS, DISCLOSURES, LABEL_WARNINGS, LEVELS, MATERIAL_CATEGORIES, MATERIAL_TYPES, ORIGINS,
+  POISON_STATUSES, USE_INTENTS, VERDICT_KINDS,
+} from "../../domain/verdict";
 
 const str = { type: "string" } as const;
 const strArr = { type: "array", items: str } as const;
@@ -16,7 +19,7 @@ const level = {
 export const VERDICT_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["verdict", "summary", "keyCautions", "product", "soilAssessment", "reasons", "usage", "alternatives", "sources"],
+  required: ["verdict", "summary", "keyCautions", "product", "materialAssessment", "soilAssessment", "reasons", "usage", "alternatives", "sources"],
   properties: {
     verdict: { type: "string", enum: [...VERDICT_KINDS], description: "判定区分（JSONの値。文章では使用OK・条件付きOK・使用NGと書く）" },
     summary: { type: "string", description: "判定の要旨（2〜3文）" },
@@ -28,19 +31,49 @@ export const VERDICT_JSON_SCHEMA = {
     product: {
       type: "object",
       additionalProperties: false,
-      required: ["name", "registrationNumber", "registrant", "pesticideType", "activeIngredients", "isRegisteredPesticide", "agentKind"],
+      required: [
+        "name", "registrationNumber", "registrant", "pesticideType", "activeIngredients", "isRegisteredPesticide", "agentKind",
+        "materialCategory", "useIntent", "identified",
+      ],
       properties: {
         name: str,
-        registrationNumber: { type: "string", description: "農林水産省登録番号。無ければ空文字" },
+        registrationNumber: { type: "string", description: "農林水産省登録番号。見つかれば必ず入れる。無ければ空文字" },
         registrant: str,
-        pesticideType: { type: "string", description: "農薬の種類・用途（例: 殺虫剤 乳剤）" },
+        pesticideType: { type: "string", description: "農薬の種類・用途（例: 殺虫剤 乳剤）。農薬以外は資材の種類（例: 植物活力剤、液体肥料）" },
         activeIngredients: { ...strArr, description: "有効成分名と濃度" },
         isRegisteredPesticide: { type: "boolean" },
         agentKind: {
           type: "string",
           enum: [...AGENT_KINDS],
-          description: "有効成分による分け方。化学剤を1つでも含むものは「化学剤」。判断できなければ「化学剤」",
+          description: "有効成分による分け方。化学剤を1つでも含むものは「化学剤」。判断できなければ「化学剤」。農薬以外の資材も「化学剤」でよい",
         },
+        materialCategory: {
+          type: "string",
+          enum: [...MATERIAL_CATEGORIES],
+          description: "資材の区分。ラベル・メーカーのうたい文句で決める。迷ったら厳しいほう（防除をうたう未登録品）",
+        },
+        useIntent: {
+          type: "string",
+          enum: [...USE_INTENTS],
+          description: "利用者が使いたい目的。利用者からの補足（作物・困りごと）だけから読み取る。補足が無ければ「読み取れない」",
+        },
+        identified: { type: "boolean", description: "製品を実在の特定の製品として確認できたか。確認できなければ false" },
+      },
+    },
+    materialAssessment: {
+      type: "object",
+      additionalProperties: false,
+      description: "農薬以外の資材の評価。農薬・特定防除資材・防除をうたう未登録品でも、分かる範囲で埋める（分からない項目は「不明」「確認できず」「非公表」）",
+      required: ["materialType", "disclosure", "origin", "dilution", "poisonous", "aquaticNotice", "controlClaim", "detail"],
+      properties: {
+        materialType: { type: "string", enum: [...MATERIAL_TYPES], description: "資材の種類。当てはまらなければ「その他」" },
+        disclosure: { type: "string", enum: [...DISCLOSURES], description: "成分の公開状況" },
+        origin: { type: "string", enum: [...ORIGINS], description: "成分の由来" },
+        dilution: { type: "string", enum: [...DILUTIONS], description: "使い方の型。粒・固形・粉は「粒・固形・粉」" },
+        poisonous: { type: "string", enum: [...POISON_STATUSES], description: "毒物及び劇物取締法の毒物・劇物に該当するか" },
+        aquaticNotice: { type: "string", enum: [...AQUATIC_NOTICES], description: "ラベルの水生生物への注意書き" },
+        controlClaim: { type: "string", enum: [...CONTROL_CLAIMS], description: "ラベル・メーカーの説明で防除・成長調整をうたっているか" },
+        detail: { type: "string", description: "根拠（成分表示・ラベルの文言・肥料の登録番号など）" },
       },
     },
     soilAssessment: {

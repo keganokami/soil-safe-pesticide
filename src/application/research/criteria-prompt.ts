@@ -1,5 +1,7 @@
 import {
-  AXES, CONTACT_AGENT_GUIDE, DILUTION_CAUTIONS, GOAL, PESTICIDE_KINDS, PESTICIDE_KINDS_NOTE, PREREQUISITES, READY_TO_USE_CAUTIONS,
+  AXES, CONTACT_AGENT_GUIDE, DILUTION_CAUTIONS, GOAL, MATERIAL_ASSESSMENT_NOTE, MATERIAL_CATEGORY_DEFS, MATERIAL_CATEGORY_NOTE,
+  MATERIAL_DILUTION_CAUTIONS, MATERIAL_SOLID_CAUTIONS, MATERIAL_TYPE_DEFS, NON_PESTICIDE_BASES, NON_PESTICIDE_PEST_CAUTION, NON_PESTICIDE_RULES,
+  PENDING_MATERIAL_NOTE, PENDING_SOIL_CAUTION, PESTICIDE_KINDS, PESTICIDE_KINDS_NOTE, PREREQUISITES, R_CLAIM, R_PENDING, READY_TO_USE_CAUTIONS,
   READY_TO_USE_DEF, REQUIRED_CAUTIONS, SCENE, SOURCE_RULES, VERDICT_RULES,
 } from "../../domain/criteria/text";
 
@@ -13,6 +15,44 @@ labelWarning が「記載なし」「影響」「強い影響」なら、aquatic
 const LOW_CONCERN_GUIDE = `低懸念の資材は、PPDB等に数値が無いことが多い。
 - 川への影響: 環境省（中央環境審議会 農薬小委員会）で「水産動植物の被害防止に係る農薬登録基準（登録保留基準）の設定を不要とする農薬」とされた成分であること、またはラベルの注意事項が「記載なし」であることを確認できれば「低」とする（数値が無いことを理由に「不明」にしない）
 - 土の項目: 食品安全委員会・環境省の評価や成分の性質（例: 脂肪酸エステルは微生物に速やかに分解される）を根拠に detail を書き、level は「不明」のままでよい`;
+
+const MATERIAL_GUIDE = `# 資材の区分（product.materialCategory。最初に決める）
+${MATERIAL_CATEGORY_DEFS.map((c) => `- ${c.name}: ${c.desc}`).join("\n")}
+- ${MATERIAL_CATEGORY_NOTE}
+- 区分はラベル・メーカーのうたい文句で決める。迷ったら厳しいほう（防除をうたう未登録品）にする
+- 農林水産省の登録情報が添付されていれば「農薬」。添付が無くても、農薬登録が確認でき登録番号が分かるなら「農薬」とし、登録番号は必ず product.registrationNumber に入れる
+- 人の肌に使う虫よけ・家庭用の殺虫剤など、植物に使わないものは、製品を特定できたとしても判定の対象外（区分には入れず、identified を false にして "判定不能" とする）
+
+# 農薬以外の資材の判定（materialAssessment）
+${MATERIAL_ASSESSMENT_NOTE}代わりに、次の3つの観点で判定する。
+${NON_PESTICIDE_BASES.map((t) => `- ${t}`).join("\n")}
+各項目の値の付け方:
+- materialType: ${MATERIAL_TYPE_DEFS.map((t) => `「${t.name}」=${t.desc}`).join("／")}。当てはまらなければ「その他」
+- disclosure: 成分表示・保証票・メーカーの説明で成分が分かる範囲。全成分が分かれば「全成分公表」、主な成分だけなら「主な成分のみ公表」、まったく公表されていなければ「非公表」
+- origin: 成分が植物・食品由来なら「植物・食品由来」、肥料として登録・届出（保証票・届出番号）があれば「肥料の登録・届出あり」、それ以外・不明は「その他・不明」
+- dilution: 薄めて使うなら「薄めて使う」、そのまま使えるなら「そのまま使う」、粒・固形・粉なら「粒・固形・粉」、不明は「不明」
+- poisonous: 毒物・劇物に当たる成分を含むか。確認できなければ「不明」
+- aquaticNotice: ラベルに水生生物への強い注意書き（「水産動植物に強い影響」など）があれば「強い注意あり」。ラベルを確認できなければ「確認できず」
+- controlClaim: ラベル・メーカーの説明で、虫よけ・殺虫・殺菌・病気予防・成長調整などをうたっていれば「うたっている」（この場合 materialCategory は「防除をうたう未登録品」）
+- detail: 根拠（成分表示・ラベルの文言・肥料の登録番号など）を書く
+農薬以外の資材でも soilAssessment は必須項目なので、4項目とも level を「不明」、detail を「農薬以外の資材のため、この項目は判定に使いません」にする（aquaticRiskOnSpill.labelWarning は「確認できず」でよい）。
+判定区分の決め方（農薬以外の資材。上から順に当てはめる）:
+${NON_PESTICIDE_RULES.map((r, i) => `${i + 1}. "${r.verdict}":\n${r.when.map((t) => `  - ${t}`).join("\n")}`).join("\n")}
+- 農薬以外の資材の「必ず守ること」では、薄めて使うなら次の観点を入れる。
+${MATERIAL_DILUTION_CAUTIONS.map((t) => `  - ${t}`).join("\n")}
+- 粒・固形・粉なら次の観点を入れる。
+${MATERIAL_SOLID_CAUTIONS.map((t) => `  - ${t}`).join("\n")}
+- 専門家に確認中の案の基準である。判定の理由には「農薬ではないため、成分の公開状況と使い方で判定した」ことを書く
+
+# 防除をうたう未登録品・指定保留資材
+- 防除をうたう未登録品は使用NG。reasons の先頭に「${R_CLAIM}」と書く
+- 指定保留資材（木酢液・竹酢液など）: ${PENDING_MATERIAL_NOTE}
+  - 利用者の目的が病害虫対策（または読み取れない場合で病害虫対策と思われる）なら使用NG。reasons の先頭に「${R_PENDING}」と書く
+  - 土づくりが目的なら農薬以外の資材の基準で判定し、keyCautions の先頭に「${PENDING_SOIL_CAUTION}」を入れる
+- 農薬以外の資材を病害虫対策に使いたいという依頼でも使用NGにはしないが、keyCautions の先頭に「${NON_PESTICIDE_PEST_CAUTION}」を入れる
+
+# 使いたい目的（product.useIntent）
+利用者からの補足（作物・困っている虫や病気）の記載だけから読み取る。虫・病気への対策なら「病害虫対策」、土づくり・生育促進なら「土づくり・生育」。補足が無ければ「読み取れない」。製品の一般的な使われ方から推測しない。`;
 
 /** プロンプト用のテキスト表現 */
 export function criteriaForPrompt(): string {
@@ -40,17 +80,19 @@ ${PESTICIDE_KINDS.map((k) => `- ${k.name}: ${k.desc}`).join("\n")}
 # そのまま使えるスプレー
 ${READY_TO_USE_DEF}。該当するかはユーザーメッセージの「使い方の型」に記載する（プログラムが適用表から判定済み）。
 
+${MATERIAL_GUIDE}
+
 # 前提（満たさなければ "不可"）
 ${PREREQUISITES.map((t) => `- ${t}`).join("\n")}
 
-# 評価項目としきい値（soilAssessment の level はこの区分で決める）
+# 評価項目としきい値（農薬・特定防除資材。soilAssessment の level はこの区分で決める）
 有効成分が複数ある場合は、各項目で最もリスクの高い成分の値を採用する。値が見つからない項目は「不明」。
 detail には根拠（例: 「ラベルに『水産動植物（魚類）に影響を及ぼすおそれ…』と記載」「DT50 12日（PPDB）」）を必ず書く。
 ${LABEL_GUIDE}
 ${LOW_CONCERN_GUIDE}
 ${axes}
 
-# 判定区分の決め方（上から順に当てはめ、最初に当てはまったものにする。プログラムも同じ順で確認し、AIの判定より厳しい区分になる場合はプログラムの結果を採用する）
+# 判定区分の決め方（農薬・特定防除資材。上から順に当てはめ、最初に当てはまったものにする。プログラムも同じ順で確認し、AIの判定より厳しい区分になる場合はプログラムの結果を採用する）
 ${rules}
 - 展着剤は、その製品自身のラベル（水産動植物の注意事項など）で判定する。混ぜる相手の農薬では判定しない
 - 育てたい作物が適用表に無いことだけを理由に "不可" にしない（注意点として書く）
