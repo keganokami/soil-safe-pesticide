@@ -10,11 +10,11 @@ import { criteriaForPrompt } from "../src/application/research/criteria-prompt";
 import { classifyMaterial, CONTROL_CLAIM_TEXT_RE, isPendingPestRequest, resolveIntent } from "../src/domain/criteria/material";
 import { decideVerdict, ensureMaterialCautions, materialRuleOutcome } from "../src/domain/criteria/policy";
 import {
-  MATERIAL_DILUTION_CAUTIONS, MATERIAL_SOLID_CAUTIONS, PENDING_SOIL_CAUTION, R_CLAIM, R_PENDING, R_UNCLASSIFIED,
+  MATERIAL_DILUTION_CAUTIONS, MATERIAL_SOLID_CAUTIONS, PENDING_SOIL_CAUTION, R_CLAIM, R_PENDING, R_UNCLASSIFIED, R_UNREGISTERED_CLAIMED,
 } from "../src/domain/criteria/text";
 import { CRITERIA_VERSION } from "../src/domain/criteria/version";
 import type { Verdict } from "../src/domain/verdict";
-import { NOW, fakeAgent, fakeRequests, fakeStore, makeDeps } from "./fakes";
+import { NOW, fakeAgent, fakeRegistrations, fakeRequests, fakeStore, makeDeps } from "./fakes";
 import { PESTICIDE_FIXTURE_IDS, clone, loadFixture, setCategory, setCautions, setKind, setMaterial } from "./helpers";
 
 const mat = (n: string) => loadFixture(`q-00000001${n}`).verdict;
@@ -35,12 +35,50 @@ test("1: isRegisteredPesticide=true なら AI が農薬以外と申告しても�
   assert.ok(!("materialAssessment" in d.verdict));
 });
 
-test("1: AI が農薬と申告し、登録番号が数字で示されていれば農薬", () => {
-  const v = setCategory(mat("01"), "農薬");
+test("1: AI が農薬と申告し番号があっても、登録を確認できなければ（isRegisteredPesticide=false）農薬にせず使用NG", () => {
+  const v = clone(loadFixture("24181").verdict);
+  v.verdict = "許可";
+  v.product.isRegisteredPesticide = false;
+  v.product.materialCategory = "農薬";
   v.product.registrationNumber = "12345";
-  assert.equal(classifyMaterial(null, v).category, "農薬");
-  v.product.registrationNumber = "";
+  v.product.pesticideType = "園芸資材"; // 防除をうたう語を含まない
+  for (const k of ["persistence", "mobility", "soilOrganisms", "aquaticRiskOnSpill"] as const) v.soilAssessment[k].level = "低";
   assert.equal(classifyMaterial(null, v).category, "防除をうたう未登録品");
+  const d = decideVerdict(null, v);
+  assert.equal(d.verdict.verdict, "不可");
+  assert.equal(d.override?.reason, R_UNREGISTERED_CLAIMED);
+});
+
+test("1: 農薬と申告された番号は FAMIC で引き直し、見つかれば農薬として判定、見つからなければ使用NG", async () => {
+  const base = loadFixture("24181");
+  const claimed = (no: string) => {
+    const v = clone(base.verdict);
+    v.verdict = "許可";
+    v.product.isRegisteredPesticide = false;
+    v.product.materialCategory = "農薬";
+    v.product.identified = true;
+    v.product.registrationNumber = no;
+    return v;
+  };
+  const found = fakeStore();
+  const a = fakeAgent({ verdict: () => claimed("24181") });
+  const r1 = await generateVerdicts(
+    makeDeps({ agent: a.agent, store: found.store, registrations: fakeRegistrations({ details: { "24181": base.detail! } }), requests: fakeRequests({ products: [{ name: "ろはぴい" }] }) }),
+    parseRunConfig({}),
+  );
+  assert.equal(r1.results[0].id, "24181");
+  assert.equal(r1.results[0].category, "農薬");
+  assert.ok((found.files.get("24181") as { detail: unknown }).detail);
+  const none = fakeStore();
+  const b = fakeAgent({ verdict: () => claimed("99999") });
+  const r2 = await generateVerdicts(
+    makeDeps({ agent: b.agent, store: none.store, registrations: fakeRegistrations({ details: {} }), requests: fakeRequests({ products: [{ name: "ろはぴい" }] }) }),
+    parseRunConfig({}),
+  );
+  assert.equal(r2.results[0].status, "generated");
+  assert.equal(r2.results[0].verdict, "不可");
+  assert.equal(r2.results[0].category, "防除をうたう未登録品");
+  assert.equal(b.calls.filter((c) => c.kind === "verdict").length, 1);
 });
 
 // ── 2・3. 必ず守ることの補完 ──
@@ -69,6 +107,8 @@ test("3: 粒・固形は「混ぜ込み」「雨の前・予報」「側溝・�
   // 雨だけ（側溝が無い）→ 側溝の観点を足す
   const b = run(["土に混ぜ込む", "大雨の前には撒かない"]);
   assert.ok(b.includes(MATERIAL_SOLID_CAUTIONS[1]));
+  // 「予報」だけでは雨の観点を満たさない
+  assert.ok(run(["土に混ぜ込む", "予報を見る", "側溝の近くに置かない"]).includes(MATERIAL_SOLID_CAUTIONS[1]));
   // 全部満たしている → 変えない
   const c = run(["土に混ぜ込む", "雨の直前は撒かない", "側溝の近くに置かない"]);
   assert.deepEqual(c, ["土に混ぜ込む", "雨の直前は撒かない", "側溝の近くに置かない"]);
@@ -119,7 +159,8 @@ test("5: 判定済みの指定保留資材は、病害虫対策のリクエス�
   assert.equal(pest.calls.length, 0);
   assert.equal((pest.files.get(id) as { verdict: { verdict: string } }).verdict.verdict, "条件付き許可");
   const reply = buildIssueReply({ query: "天然木酢液", issue: 4, limitReason: "", rejectReason: "", rejectKind: "", results: parseRunResults([pest.r]), siteUrl: "https://x/" });
-  assert.ok(reply.body.includes("判定: 使用NG"));
+  assert.ok(reply.body.includes("**病害虫対策としての判定: 使用NG**"));
+  assert.ok(reply.body.includes("結果ページの判定（条件付きOK）は、土づくりに使う場合のものです"));
   assert.ok(reply.body.includes(R_PENDING));
   assert.ok(reply.body.includes("土づくりに使う場合のものです"));
   const soil = await run("プランターの土づくり");
@@ -186,4 +227,16 @@ test("4b: 「草花」「枯らさないように」は病害虫・除草の目�
   assert.equal(resolveIntent(undefined, "ミニトマトを枯らさないように元気にしたい"), "土づくり・生育");
   assert.equal(resolveIntent(undefined, "通路の雑草を枯らしたい"), "病害虫対策");
   assert.equal(resolveIntent(undefined, "草むしりの代わりに"), "病害虫対策");
+});
+
+test("N2: 草の対策・草が生えない表現は病害虫対策、草花の土づくり・枯らさないようには土づくり", () => {
+  for (const t of ["通路の草対策", "草が生えないようにしたい", "防草", "草を抜くのが大変"]) assert.equal(resolveIntent(undefined, t), "病害虫対策", t);
+  for (const t of ["草花の土づくり", "枯らさないように育てたい"]) assert.equal(resolveIntent(undefined, t), "土づくり・生育", t);
+});
+
+test("N3: AI が書いた「病害虫対策には使わない」も先頭に並べ替える", () => {
+  const v = setCategory(setCautions(mat("05"), ["トレイの上で薄める", "規定より濃くしない。残液を側溝に流さない", "病害虫対策には使わない"]), "指定保留資材", "土づくり・生育");
+  const c = ensureMaterialCautions(v).keyCautions ?? [];
+  assert.equal(c[0], "病害虫対策には使わない");
+  assert.equal(c.length, 3);
 });

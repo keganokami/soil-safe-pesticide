@@ -131,10 +131,14 @@ test("index の検査（形式が違えば止める。判定が不明な行は�
   assert.equal(sync.parseIndex_([entry(), { id: "x", verdict: "なにか" }, null, { verdict: "許可" }]).length, 1);
 });
 
-test("setupSheetSync: 開けない SHEET_ID は新しく作り直して更新する／既存の同期トリガーは重複して作らない", () => {
+test("setupSheetSync は開けない SHEET_ID を自動で作り直さない。作り直しは recreateSheetSync だけ。トリガーは重複して作らない", () => {
   const t = read("gas/sheet-sync.gs");
-  const setup = t.slice(t.indexOf("function setupSheetSync()"), t.indexOf("function syncVerdicts()"));
-  assert.ok(/try\s*\{\s*ss = SpreadsheetApp\.openById\(id\)/.test(setup) && setup.includes("catch"));
-  assert.ok(setup.includes('props.setProperty("SHEET_ID", ss.getId())'));
-  assert.ok(setup.includes("if (!has)"));
+  const body = (name: string) => t.slice(t.indexOf(`function ${name}(`), t.indexOf("\n}\n", t.indexOf(`function ${name}(`)));
+  const setup = body("setupSheetSync");
+  assert.ok(setup.includes("recreateSheetSync を実行してください") && setup.includes("throw new Error"));
+  const catchBlock = setup.slice(setup.indexOf("catch"), setup.indexOf("} else {"));
+  assert.ok(catchBlock.length > 0 && !catchBlock.includes("createSheet_"));
+  assert.ok(body("recreateSheetSync").includes("createSheet_()"));
+  assert.ok(body("createSheet_").includes('setProperty("SHEET_ID"'));
+  assert.ok(body("finishSetup_").includes("if (!has)"));
 });

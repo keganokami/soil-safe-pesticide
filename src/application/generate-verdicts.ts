@@ -28,6 +28,8 @@ export type RunResult = {
   category?: MaterialCategory;
   /** 判定済みの結果を返すとき、今回のリクエストの目的では使えない理由（ファイルは書き換えない） */
   reason?: string;
+  /** reason があるとき、結果ページに載っている既存の判定 */
+  pageVerdict?: VerdictKind;
   message?: string;
   candidates?: string[];
   rejectKind?: RejectKind;
@@ -57,6 +59,7 @@ function skippedResult(file: VerdictFile, crops: string | undefined): Omit<RunRe
     id: file.id,
     name: file.verdict.product.name,
     verdict: pestUse ? "不可" : file.verdict.verdict,
+    ...(pestUse ? { pageVerdict: file.verdict.verdict } : {}),
     category,
     ...(pestUse ? { reason: R_PENDING } : {}),
     message: "判定済み",
@@ -141,7 +144,9 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
       // 適用表つきで判定し直す（適用表が無いと「そのまま使えるスプレー」などの判定ができないため）
       const aiRegNo = checked.verdict.product.registrationNumber?.trim() ?? "";
       // （登録農薬と申告されたものだけ。肥料の登録番号などを農薬の登録番号と取り違えないため）
-      if (!detail && REG_NO_RE.test(aiRegNo) && checked.verdict.product.isRegisteredPesticide) {
+      // （登録農薬と確認された、または農薬と申告されたものだけ。肥料の登録番号などを農薬の登録番号と取り違えないため。
+      // 見つかったときだけ登録情報つきの農薬として判定し直す。見つからなければ、農薬登録を確認できないものとして判定する）
+      if (!detail && REG_NO_RE.test(aiRegNo) && (checked.verdict.product.isRegisteredPesticide || checked.verdict.product.materialCategory === "農薬")) {
         const found = await registrations.getDetail(aiRegNo).catch(() => null);
         if (found) {
           log.report(`- 🔁 ${e.query}: 登録番号 ${aiRegNo} の登録情報で判定し直します`);

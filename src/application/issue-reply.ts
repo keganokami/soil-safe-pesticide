@@ -55,11 +55,12 @@ export function buildIssueReply(i: ReplyInput): { outcome: ReplyOutcome; body: s
     const label = r.verdict && (VERDICT_KINDS as readonly string[]).includes(r.verdict) ? VERDICT_LABEL[r.verdict] : (r.verdict ?? "");
     const badge = isMaterialCategory(r.category) ? materialBadgeOf(r.category, "") : null;
     const kind = badge ? `\n\n区分: ${badge.label}${badge.sub ? `（${badge.sub}）` : ""}` : "";
-    const why = r.reason ? `\n\n理由: ${r.reason}。\n※ すでにある判定は、土づくりに使う場合のものです。` : "";
+    const pageLabel = r.pageVerdict && (VERDICT_KINDS as readonly string[]).includes(r.pageVerdict) ? VERDICT_LABEL[r.pageVerdict] : "";
+    const why = r.reason ? `\n\n理由: ${r.reason}。\n\n結果ページの判定（${pageLabel}）は、土づくりに使う場合のものです。` : "";
     const name = r.name && r.name !== query ? `「${r.name}」（リクエスト「${query}」）` : `「${query}」`;
     return {
       outcome: "published",
-      body: `${name}の判定が${r.status === "skipped" ? "すでにあります" : "完了しました"}。\n\n**判定: ${label}**${kind}${why}\n\n結果ページ（注意点・使い方・出典）: ${url}\n\n※ サイトへの反映には数分かかることがあります。`,
+      body: `${name}の判定が${r.status === "skipped" ? "すでにあります" : "完了しました"}。\n\n**${r.reason ? "病害虫対策としての判定" : "判定"}: ${label}**${kind}${why}\n\n結果ページ（注意点・使い方・出典）: ${url}\n\n※ サイトへの反映には数分かかることがあります。`,
     };
   }
   if (r.status === "ambiguous") {

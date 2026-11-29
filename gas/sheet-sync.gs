@@ -157,24 +157,16 @@ function ensureSheet_(ss, name, headers) {
   return sheet;
 }
 
-/** 初回だけ実行: 記録用のスプレッドシートを作り、毎日1回の同期を登録する */
-function setupSheetSync() {
-  const props = PropertiesService.getScriptProperties();
-  let ss = null;
-  const id = props.getProperty("SHEET_ID");
-  if (id) {
-    try {
-      ss = SpreadsheetApp.openById(id);
-    } catch (err) {
-      // 削除された・開けない場合は、新しく作り直して SHEET_ID を更新する
-      Logger.log("SHEET_ID のスプレッドシートを開けないため、作り直します: " + err);
-    }
-  }
-  if (!ss) {
-    ss = SpreadsheetApp.create(SYNC_SHEET_TITLE);
-    props.setProperty("SHEET_ID", ss.getId());
-    ss.getSheets()[0].setName(SYNC_SHEET_CURRENT);
-  }
+/** 記録用のスプレッドシートを新しく作り、SHEET_ID に保存する */
+function createSheet_() {
+  const ss = SpreadsheetApp.create(SYNC_SHEET_TITLE);
+  PropertiesService.getScriptProperties().setProperty("SHEET_ID", ss.getId());
+  ss.getSheets()[0].setName(SYNC_SHEET_CURRENT);
+  return ss;
+}
+
+/** シートの見出しを整え、毎日1回の同期トリガーを（無いときだけ）登録して、最初の同期を行う */
+function finishSetup_(ss) {
   ensureSheet_(ss, SYNC_SHEET_CURRENT, SYNC_CURRENT_HEADERS);
   ensureSheet_(ss, SYNC_SHEET_HISTORY, SYNC_HISTORY_HEADERS);
   // 既存の同期トリガーがあれば重複して作らない
@@ -182,6 +174,27 @@ function setupSheetSync() {
   if (!has) ScriptApp.newTrigger("syncVerdicts").timeBased().everyDays(1).atHour(6).create();
   Logger.log("スプレッドシート（共有は手動で設定してください）: " + ss.getUrl());
   syncVerdicts();
+}
+
+/** 初回だけ実行: 記録用のスプレッドシートを作り、毎日1回の同期を登録する。SHEET_ID のスプレッドシートが開けないときは自動では作り直さずエラーにする */
+function setupSheetSync() {
+  const id = PropertiesService.getScriptProperties().getProperty("SHEET_ID");
+  let ss;
+  if (id) {
+    try {
+      ss = SpreadsheetApp.openById(id);
+    } catch (err) {
+      throw new Error("SHEET_ID のスプレッドシートを開けません。削除した場合は recreateSheetSync を実行してください（" + err + "）");
+    }
+  } else {
+    ss = createSheet_();
+  }
+  finishSetup_(ss);
+}
+
+/** 明示的に実行したときだけ、スプレッドシートを新しく作り直して SHEET_ID を更新する（削除した場合や、列の並びを変えた場合） */
+function recreateSheetSync() {
+  finishSetup_(createSheet_());
 }
 
 /** 公開サイトの判定データを読み、スプレッドシートに記録する（毎日1回のトリガーでも実行される） */
