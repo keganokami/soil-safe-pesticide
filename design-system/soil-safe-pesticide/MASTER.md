@@ -232,3 +232,20 @@ Before delivering any UI code, verify:
 - [ ] Responsive: 375px, 768px, 1024px, 1440px
 - [ ] No content hidden behind fixed navbars
 - [ ] No horizontal scroll on mobile
+
+---
+
+## 資材の区分の目印（第7版）
+
+どの画面でも、商品名のすぐ下の行の先頭に、同じ形で出す（`MaterialBadge`）。
+
+| 区分 | 文言 | 色 |
+|---|---|---|
+| 農薬（特定防除資材を含む） | 「農薬」＋登録第○号／特定防除資材 | 中立色: `bg-stone-100` `text-stone-700` `border-stone-300` |
+| 農薬以外（活力剤・肥料など） | 「農薬以外（活力剤・肥料など）」＋種類 | `--color-material-soft: #e0f2fe` / `--color-material-strong: #075985`（約 7:1） |
+| 防除をうたう未登録品 | 「農薬登録なし」 | 農薬以外と同じ形・色 |
+
+- 判定チップ（丸）と区別するため、角丸四角＋枠線にする。
+- 色だけに頼らず、必ずアイコン（農薬は Beaker、農薬以外は Sprout）と文字を付ける。
+- 結果ページの見出し（色つきの背景）の上では背景を白にする（`onDark`）。
+- 判定基準ページは「農薬の基準」「農薬以外の資材の基準」の2タブ（WAI-ARIA Tabs。←/→・Home・End、選択中は `border-b-4` と太字）。

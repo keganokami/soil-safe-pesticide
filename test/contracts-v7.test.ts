@@ -63,3 +63,33 @@ test("旧サイト名が src・gas・.github・scripts に残っていない", (
     assert.ok(!t.includes("土にやさしい農薬"), `${f}: 旧名`);
   }
 });
+
+test("README・設計書はサイト名を使い、旧名は残っていない（既存の Apps Script プロジェクト名の注記を除く）", () => {
+  assert.equal(read("README.md").split("\n")[0], `# ${SITE_NAME}`);
+  assert.ok(read("docs/ARCHITECTURE.md").includes(SITE_NAME));
+  assert.ok(read("docs/OPERATIONS.md").includes(SITE_NAME));
+  for (const f of ["README.md", "docs/ARCHITECTURE.md", "docs/CRITERIA.md", "docs/EXPERT_QUESTIONS.md"]) {
+    assert.ok(!read(f).includes("農薬チェッカー"), f);
+    assert.ok(!read(f).includes("土にやさしい農薬"), f);
+  }
+  const ops = read("docs/OPERATIONS.md").split("\n").filter((l) => l.includes("農薬チェッカー"));
+  assert.equal(ops.length, 1);
+  assert.ok(ops[0].includes("旧名のまま"));
+});
+
+test("docs/EXPERT_QUESTIONS.md: 9項目が番号・論点・今の扱い・確認したいこと・状態を持つ", () => {
+  const t = read("docs/EXPERT_QUESTIONS.md");
+  const blocks = t.split(/\n## /).slice(1);
+  assert.equal(blocks.length, 9);
+  blocks.forEach((b, i) => {
+    assert.ok(b.startsWith(`${i + 1}. `), `項目${i + 1}の番号`);
+    for (const k of ["**論点**", "**今の扱い", "**確認したいこと**", "**状態**: 未確認"]) assert.ok(b.includes(k), `${i + 1}: ${k}`);
+  });
+});
+
+test("判定基準ページに「専門家に確認中の案です」と書く", () => {
+  const page = read("src/app/criteria/page.tsx");
+  assert.ok(page.includes("EXPERT_REVIEW_NOTE"));
+  assert.ok(read("src/domain/criteria/text.ts").includes("専門家に確認中の案です（確認事項: docs/EXPERT_QUESTIONS.md）"));
+  assert.ok(read("docs/CRITERIA.md").includes("専門家に確認"));
+});

@@ -1,6 +1,6 @@
 # アーキテクチャ
 
-土にやさしい農薬チェッカーの設計です。層の構成・依存の向き・実行の流れを書いています。
+菜園で使える？資材チェックの設計です。層の構成・依存の向き・実行の流れを書いています。
 判定基準そのものは `src/domain/criteria/text.ts` が正本で、根拠と経緯は [CRITERIA.md](CRITERIA.md) にあります。
 
 ## 1. 目標と制約
@@ -19,18 +19,20 @@
 ```
 src/
   domain/            純粋。node:・react・next・fetch・process・window・console を使わない
-    verdict.ts       判定結果の型と列挙値（唯一の定義元）
+    verdict.ts       判定結果の型と列挙値（唯一の定義元。資材の区分・農薬以外の評価項目を含む）
+    site.ts          SITE_NAME（サイトの名前。画面・フォーム・Issue テンプレート・README が同じ名前を使う）
     registration.ts  農薬登録情報の型、normalizeName、isReadyToUseSpray、isDilutedProduct
     plot.ts          区画の仕様
     text.ts          cleanText、isSafeUrl、findNgWord、toKatakana
     guards.ts        型ガード（isObj / isStr / isStrArr / isPositiveInt）
     request.ts       リクエストの契約: 項目名・ラベル・受付コメント・商品名検査・Issue本文の取り込み・回数制限
     published.ts     公開JSONの契約: IndexEntry / VerdictFile・ID_RE・検査関数・isFreshVerdict・toIndexEntry
-    display.ts       VERDICT_LABEL・cautionsHeading・isStaleCriteria・toResidentWording
+    display.ts       VERDICT_LABEL・cautionsHeading・isStaleCriteria・toResidentWording、資材の区分の表示（categoryOf・isPesticideSide・materialBadgeOf・NON_PESTICIDE_INTRO）
     criteria/
       version.ts     CRITERIA_VERSION
       text.ts        判定基準の文章（目的・場面・評価項目・ルール・必ず守ること・出典）
-      policy.ts      ルールの当てはめ（decideVerdict など）
+      material.ts    資材の区分の決定（classifyMaterial・resolveIntent）。純粋関数
+      policy.ts      ルールの当てはめ（decideVerdict など。区分ごとに農薬のルール／農薬以外の簡易基準へ振り分ける）
   application/       ユースケースとポート。domain だけを import。node:・process・console・Date の直接利用なし
     ports.ts         RegistrationRepository / AgentRunner / VerdictStore / RequestSource / Clock / Logger
     config.ts        parseRunConfig(env)
@@ -43,11 +45,14 @@ src/
   infrastructure/    アダプタ。node:* と cheerio を使ってよい
     famic.ts, claude-cli.ts, fs-verdict-store.ts, fs-request-source.ts, github-actions.ts, runtime.ts
   presentation/      React / Next の部品。domain と presentation だけを import
-    components/, fetch-json.ts, search.ts, request-url.ts, format.ts
+    components/      Result・RequestCard・MaterialBadge（区分の目印）・Basis（判定の根拠欄）・CriteriaTabs（判定基準の2タブ）など
+    tabs.ts          nextTab（タブのキー操作。純粋関数）
+    fetch-json.ts, search.ts, request-url.ts, format.ts
   app/               Next の app router（presentation の一部）
 scripts/             実行の入口（composition root）。.mts を tsx で実行
 test/                node:test + tsx。何でも import してよい
-gas/form-to-issue.gs Apps Script（import できないため test/contracts.test.ts で定数の一致を確認）
+gas/form-to-issue.gs Apps Script（import できないため test/contracts.test.ts・test/contracts-v7.test.ts で定数の一致を確認）
+gas/sheet-sync.gs    判定記録のスプレッドシート同期（Apps Script。公開サイトの index.json を読む。test/sheet-sync.test.ts が列の見出し・判定の表示名の一致と、純粋な関数の動作を確認）
 ```
 
 ### どこに何を置くか
@@ -86,18 +91,35 @@ Issue / Google フォーム → Issue
       generateVerdicts
         collectEntries → checkProductName → resolveRegistration（FAMIC）
         → 新しさの判定（FORCE かつ ONLY のときだけ強制）→ 対象判定ゲート（登録が無いときだけ）
-        → 判定の調査（AgentRunner）→ sanitizeVerdict("generated") → decideVerdict → VerdictStore.write
+        → 判定の調査（AgentRunner）→ sanitizeVerdict("generated") → 公開条件の確認（下記）
+        → decideVerdict（classifyMaterial で区分を決め直す → 区分ごとのルール）→ VerdictStore.write
     issue-reply.mts     buildIssueReply（Issue番号で結果を探す）→ published / ambiguous / rejected / blocked / limited / failed
 deploy.yml → npm run build → prebuild: build-index.mts（publishIndex、"published"）→ next build → Pages
 generate.yml（週次）→ generate.mts（ONLY / FORCE は任意）
 ```
 
-## 5. 判定ルール（policy.ts）
+## 5. 判定ルール（policy.ts・material.ts）
 
-判定区分の決め方は `VERDICT_RULES` の順（categorical-ng → undeterminable → data-ng → permit → conditional）。
-`decideVerdict(detail, ai)` は、ラベルの区分で川への影響の level を補正し（`syncLabelLevel`）、ルールを当てはめて、AI の判定より厳しい区分のときだけ直す。コードが緩める方向に直すことはない。
-「製品の種類で決まる使用NG」（登録なし・毒物劇物・除草剤・くん蒸剤・メタアルデヒド・ラベルの強い影響）は判定不能にも優先する。直した場合は理由を `reasons` の先頭に入れ、AI の当初の見立ては接頭辞付きで残す。
-薄めて使う製品には希釈作業の注意（`DILUTION_CAUTIONS`）を必ず入れる。
+`decideVerdict(detail, ai, ctx?)` の流れ:
+
+1. `classifyMaterial` が資材の区分（農薬・特定防除資材・防除をうたう未登録品・指定保留資材・農薬以外の資材）と、使いたい目的（`ctx.crops` の補足から）をコードで決め直し、`product.materialCategory` / `useIntent` を上書きする（AI の申告は参考。FAMIC の登録情報があれば必ず農薬、迷ったら厳しいほう）
+2. 区分ごとにルールを振り分ける（`ruleOutcome`）
+   - 農薬・特定防除資材: 第6版のルール（`pesticideRuleOutcome`）。順は `VERDICT_RULES`（categorical-ng → undeterminable → data-ng → permit → conditional）。ラベルの区分で川への影響の level を補正する（`syncLabelLevel`）
+   - 防除をうたう未登録品: 使用NG（`R_CLAIM`）
+   - 指定保留資材: 目的が病害虫対策なら使用NG（`R_PENDING`）、それ以外は農薬以外の簡易基準
+   - 農薬以外の資材: 簡易基準（`materialRuleOutcome`。毒物・劇物とラベルの強い注意は使用NG、成分非公表は判定不能、そのまま使う低濃度は使用OK、薄めて使う・粒固形粉は条件付きOK）。川・土の評価は使わない
+3. AI の判定より厳しい区分のときだけ直す。コードが緩める方向に直すことはない
+4. 「製品の種類で決まる使用NG」（防除をうたう未登録品・保留資材の病害虫目的・毒物劇物・除草剤・くん蒸剤・メタアルデヒド・ラベルの強い影響）は判定不能にも優先する。直した場合は理由を `reasons` の先頭に入れ、AI の当初の見立ては接頭辞付きで残す
+5. 注意の補完: 農薬は薄めて使う製品に `DILUTION_CAUTIONS`（`ensureDilutionCaution`）。農薬以外は `ensureMaterialCautions`（薄めて使う: `MATERIAL_DILUTION_CAUTIONS`、粒・固形・粉: `MATERIAL_SOLID_CAUTIONS`、指定保留資材・病害虫目的の注意を先頭に。6件上限）
+
+農薬・特定防除資材の判定結果からは `materialAssessment` を落とす（農薬以外の評価を残さない）。
+
+### 公開条件（generate-verdicts.ts）
+
+- 登録情報が無く、AI が製品を特定できていない（`identified` が false）場合は公開しない（unidentified）
+- 登録情報が無く、AI の区分が農薬・特定防除資材（または区分なし）で判定不能の場合は公開しない
+- 農薬以外の区分で、成分が公表されていないための判定不能は、製品を特定できていれば公開する
+- 表記ゆれで登録情報が引けなかったとき、AI が登録農薬と申告し登録番号を特定できれば、その番号で引き直す（肥料の登録番号などを取り違えないため、登録農薬と申告されたものだけ）
 
 ## 6. スクリプトの実行環境: tsx
 
