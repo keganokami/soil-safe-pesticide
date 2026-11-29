@@ -8,6 +8,38 @@ export const LABEL_WARNINGS = ["強い影響", "影響", "記載なし", "確認
 export type LabelWarning = (typeof LABEL_WARNINGS)[number];
 export const AGENT_KINDS = ["化学剤", "物理的に作用する剤", "生物農薬", "特定防除資材"] as const;
 export type AgentKind = (typeof AGENT_KINDS)[number];
+// 資材の区分と、農薬以外の資材の評価項目（第7版）。区分はラベル・メーカーのうたい文句でシステムが決める
+export const MATERIAL_CATEGORIES = ["農薬", "特定防除資材", "防除をうたう未登録品", "指定保留資材", "農薬以外の資材"] as const;
+export type MaterialCategory = (typeof MATERIAL_CATEGORIES)[number];
+export const USE_INTENTS = ["病害虫対策", "土づくり・生育", "読み取れない"] as const;
+export type UseIntent = (typeof USE_INTENTS)[number];
+export const DISCLOSURES = ["全成分公表", "主な成分のみ公表", "非公表"] as const;
+export type Disclosure = (typeof DISCLOSURES)[number];
+export const ORIGINS = ["植物・食品由来", "肥料の登録・届出あり", "その他・不明"] as const;
+export type Origin = (typeof ORIGINS)[number];
+export const DILUTIONS = ["薄めて使う", "そのまま使う", "粒・固形・粉", "不明"] as const;
+export type Dilution = (typeof DILUTIONS)[number];
+export const POISON_STATUSES = ["毒物・劇物に該当", "該当しない", "不明"] as const;
+export type PoisonStatus = (typeof POISON_STATUSES)[number];
+export const AQUATIC_NOTICES = ["強い注意あり", "注意なし", "確認できず"] as const;
+export type AquaticNotice = (typeof AQUATIC_NOTICES)[number];
+export const CONTROL_CLAIMS = ["うたっている", "うたっていない", "不明"] as const;
+export type ControlClaim = (typeof CONTROL_CLAIMS)[number];
+export const MATERIAL_TYPES = ["化学肥料", "有機肥料", "活力剤", "土壌改良材・用土", "その他"] as const;
+export type MaterialType = (typeof MATERIAL_TYPES)[number];
+
+export type MaterialAssessment = {
+  materialType: MaterialType;
+  disclosure: Disclosure;
+  origin: Origin;
+  dilution: Dilution;
+  poisonous: PoisonStatus;
+  aquaticNotice: AquaticNotice;
+  controlClaim: ControlClaim;
+  /** 根拠（成分表示・ラベルの文言・肥料の登録番号など） */
+  detail: string;
+};
+
 export const RISK_AXIS_KEYS = ["persistence", "mobility", "soilOrganisms", "aquaticRiskOnSpill"] as const;
 export type RiskAxisKey = (typeof RISK_AXIS_KEYS)[number];
 export const REQUIRED_AXIS_KEYS = ["aquaticRiskOnSpill", "mobility", "persistence"] as const;
@@ -30,7 +62,15 @@ export type Verdict = {
     isRegisteredPesticide: boolean;
     /** 有効成分による分け方。古いデータには無い */
     agentKind?: AgentKind;
+    /** 資材の区分（第7版）。古いデータには無く、その場合は「農薬」として扱う */
+    materialCategory?: MaterialCategory;
+    /** 利用者が使いたい目的（リクエストの補足から読み取る）。古いデータには無い */
+    useIntent?: UseIntent;
+    /** 製品を特定できたか。古いデータには無い */
+    identified?: boolean;
   };
+  /** 農薬以外の資材の評価（第7版）。農薬には無い */
+  materialAssessment?: MaterialAssessment;
   soilAssessment: {
     persistence: Assessment;
     mobility: Assessment;
@@ -70,3 +110,12 @@ export const isVerdictKind = oneOf(VERDICT_KINDS);
 export const isLevel = oneOf(LEVELS);
 export const isLabelWarning = oneOf(LABEL_WARNINGS);
 export const isAgentKind = oneOf(AGENT_KINDS);
+export const isMaterialCategory = oneOf(MATERIAL_CATEGORIES);
+export const isUseIntent = oneOf(USE_INTENTS);
+export const isDisclosure = oneOf(DISCLOSURES);
+export const isOrigin = oneOf(ORIGINS);
+export const isDilution = oneOf(DILUTIONS);
+export const isPoisonStatus = oneOf(POISON_STATUSES);
+export const isAquaticNotice = oneOf(AQUATIC_NOTICES);
+export const isControlClaim = oneOf(CONTROL_CLAIMS);
+export const isMaterialType = oneOf(MATERIAL_TYPES);

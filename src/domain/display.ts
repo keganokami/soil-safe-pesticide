@@ -1,6 +1,6 @@
 import { CRITERIA_VERSION } from "./criteria/version";
-import { criteriaVersionOf } from "./published";
-import { isUsable, type VerdictKind } from "./verdict";
+import { criteriaVersionOf, type IndexEntry } from "./published";
+import { isUsable, type MaterialCategory, type MaterialType, type Verdict, type VerdictKind } from "./verdict";
 
 /** 住民向けの判定区分の呼び方（JSONの値は 許可／条件付き許可／不可／判定不能 のまま） */
 export const VERDICT_LABEL: Record<VerdictKind, string> = {
@@ -29,3 +29,34 @@ export function toResidentWording(s: string): string {
     .replace(new RegExp(`(?<![使不])許可${end}`, "g"), "使用OK")
     .replace(new RegExp(`(?<![使])不可${end}`, "g"), "使用NG");
 }
+
+// ── 資材の区分（第7版）の表示 ──
+
+/** 区分が無い古いデータは「農薬」として扱う */
+export const categoryOf = (v: Verdict): MaterialCategory => v.product.materialCategory ?? "農薬";
+export const entryCategoryOf = (e: IndexEntry): MaterialCategory => e.materialCategory ?? "農薬";
+/** 農薬の基準（川・土の評価）で判定する区分か */
+export const isPesticideSide = (c: MaterialCategory): boolean => c === "農薬" || c === "特定防除資材";
+
+export type MaterialBadge = { kind: "pesticide" | "nonPesticide"; label: string; sub?: string };
+
+/** 一覧・検索結果・結果ページの見出しの横に出す目印。住民向けの言葉だけを使う */
+export function materialBadgeOf(c: MaterialCategory, registrationNumber: string, materialType?: MaterialType): MaterialBadge {
+  switch (c) {
+    case "農薬":
+      return { kind: "pesticide", label: "農薬", ...(/^\d+$/.test(registrationNumber) ? { sub: `登録第${registrationNumber}号` } : {}) };
+    case "特定防除資材":
+      return { kind: "pesticide", label: "農薬", sub: "特定防除資材" };
+    case "防除をうたう未登録品":
+      return { kind: "nonPesticide", label: "農薬登録なし" };
+    default:
+      return {
+        kind: "nonPesticide",
+        label: "農薬以外（活力剤・肥料など）",
+        ...(materialType && materialType !== "その他" ? { sub: materialType } : {}),
+      };
+  }
+}
+
+export const NON_PESTICIDE_INTRO = "農薬ではありません。川や土への毒性データの代わりに、成分の公開状況と使い方で判定しています";
+export const PENDING_RESULT_NOTE = "木酢液などは、病害虫対策としては使えません（国の特定防除資材の指定が保留されています）。この判定は土づくりに使う場合のものです。";

@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { VERDICT_LABEL, cautionsHeading, isStaleCriteria, toResidentWording } from "../../src/domain/display";
+import {
+  NON_PESTICIDE_INTRO, PENDING_RESULT_NOTE, VERDICT_LABEL, cautionsHeading, categoryOf, entryCategoryOf, isPesticideSide, isStaleCriteria,
+  materialBadgeOf, toResidentWording,
+} from "../../src/domain/display";
+import { toIndexEntry } from "../../src/domain/published";
+import { SITE_NAME } from "../../src/domain/site";
+import { MATERIAL_CATEGORIES } from "../../src/domain/verdict";
+import { loadFixture } from "../helpers";
 import {
   AXES, DILUTION_CAUTIONS, INDICATORS, JUDGING_STEPS, PREREQUISITES, READY_TO_USE_CAUTIONS, REQUIRED_CAUTIONS, SCENE, VERDICT_RULES,
 } from "../../src/domain/criteria/text";
@@ -56,4 +63,31 @@ test("toResidentWording phrase table", () => {
     ["使用不可能", "使用不可能"],
   ];
   for (const [from, to] of table) assert.equal(toResidentWording(from), to, from);
+});
+
+test("categoryOf / entryCategoryOf: 区分が無い古いデータは農薬", () => {
+  const f = loadFixture("24181");
+  assert.equal(categoryOf(f.verdict), "農薬");
+  assert.equal(categoryOf({ ...f.verdict, product: { ...f.verdict.product, materialCategory: "農薬以外の資材" } }), "農薬以外の資材");
+  assert.equal(entryCategoryOf(toIndexEntry(f.id, f, f.verdict)), "農薬");
+  assert.equal(entryCategoryOf({ ...toIndexEntry(f.id, f, f.verdict), materialCategory: "指定保留資材" }), "指定保留資材");
+});
+
+test("isPesticideSide", () => {
+  assert.deepEqual(MATERIAL_CATEGORIES.filter(isPesticideSide), ["農薬", "特定防除資材"]);
+});
+
+test("materialBadgeOf", () => {
+  assert.deepEqual(materialBadgeOf("農薬", "24181"), { kind: "pesticide", label: "農薬", sub: "登録第24181号" });
+  assert.deepEqual(materialBadgeOf("農薬", ""), { kind: "pesticide", label: "農薬" });
+  assert.deepEqual(materialBadgeOf("特定防除資材", ""), { kind: "pesticide", label: "農薬", sub: "特定防除資材" });
+  assert.deepEqual(materialBadgeOf("防除をうたう未登録品", ""), { kind: "nonPesticide", label: "農薬登録なし" });
+  assert.deepEqual(materialBadgeOf("農薬以外の資材", "", "化学肥料"), { kind: "nonPesticide", label: "農薬以外（活力剤・肥料など）", sub: "化学肥料" });
+  assert.deepEqual(materialBadgeOf("農薬以外の資材", "", "その他"), { kind: "nonPesticide", label: "農薬以外（活力剤・肥料など）" });
+  assert.deepEqual(materialBadgeOf("指定保留資材", "", "土壌改良材・用土"), { kind: "nonPesticide", label: "農薬以外（活力剤・肥料など）", sub: "土壌改良材・用土" });
+});
+
+test("資材の区分まわりの住民向け文言に 許可/不可 を出さない", () => {
+  const text = JSON.stringify([NON_PESTICIDE_INTRO, PENDING_RESULT_NOTE, SITE_NAME, MATERIAL_CATEGORIES.map((c) => materialBadgeOf(c, "1", "活力剤"))]);
+  assert.equal(/(?<!使用)許可|不可(?![欠能])/.exec(text), null);
 });
