@@ -1,18 +1,18 @@
 name: 判定リクエスト
-description: まだ判定されていない農薬の判定を依頼します（立てると自動で判定が始まります）
+description: まだ判定されていない農薬・園芸資材（活力剤・肥料など）の判定を依頼します（立てると自動で判定が始まります）
 title: "判定リクエスト: "
 labels: ["判定リクエスト"]
 body:
   - type: markdown
     attributes:
       value: |
-        商品名を入れて送信すると、農林水産省の登録情報とWeb上の公的資料をもとに自動で判定します（数分〜十数分）。
+        商品名を入れて送信すると、農林水産省の登録情報・Web上の公的資料・メーカーの公表情報をもとに自動で判定します（数分〜十数分）。
         結果はこのIssueにコメントで返します。**1つのIssueにつき1商品**でお願いします。
   - type: input
     id: name
     attributes:
       label: 商品名
-      description: 製品ラベルに書かれている名前
+      description: 製品ラベルに書かれている名前。農薬のほか、活力剤・液体肥料・土壌改良材なども受け付けます
       placeholder: 例）ロハピ
     validations:
       required: true
@@ -20,7 +20,7 @@ body:
     id: reg
     attributes:
       label: 登録番号
-      description: ラベルの「農林水産省登録第○○○○○号」の数字。同じ名前の製品が複数あるときに特定できます
+      description: 農薬の場合のみ。ラベルの「農林水産省登録第○○○○○号」の数字。農薬以外は空欄でOK
       placeholder: 例）24181
   - type: input
     id: maker
@@ -31,8 +31,8 @@ body:
     id: crops
     attributes:
       label: 使いたい作物・困っている虫や病気
-      description: 書いてもらうと、その作物向けの使い方を優先して判定します
-      placeholder: 例）ミニトマトのアブラムシ
+      description: 何に使いたいか（虫や病気の対策・土づくりなど）を書いてもらうと、その目的に合わせて判定します
+      placeholder: 例）ミニトマトのアブラムシ／プランターの土づくり
   - type: textarea
     id: photo
     attributes:
