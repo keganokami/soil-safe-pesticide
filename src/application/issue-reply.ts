@@ -56,7 +56,8 @@ export function buildIssueReply(i: ReplyInput): { outcome: ReplyOutcome; body: s
     const badge = isMaterialCategory(r.category) ? materialBadgeOf(r.category, "") : null;
     const kind = badge ? `\n\n区分: ${badge.label}${badge.sub ? `（${badge.sub}）` : ""}` : "";
     const pageLabel = r.pageVerdict && (VERDICT_KINDS as readonly string[]).includes(r.pageVerdict) ? VERDICT_LABEL[r.pageVerdict] : "";
-    const why = r.reason ? `\n\n理由: ${r.reason}。\n\n結果ページの判定（${pageLabel}）は、土づくりに使う場合のものです。` : "";
+    const pageNote = pageLabel && r.pageVerdict !== "不可" ? `\n\n結果ページの判定（${pageLabel}）は、土づくりに使う場合のものです。` : "";
+    const why = r.reason ? `\n\n理由: ${r.reason}。${pageNote}` : "";
     const name = r.name && r.name !== query ? `「${r.name}」（リクエスト「${query}」）` : `「${query}」`;
     return {
       outcome: "published",
