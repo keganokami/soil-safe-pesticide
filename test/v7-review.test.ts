@@ -240,3 +240,13 @@ test("N3: AI が書いた「病害虫対策には使わない」も先頭に並�
   assert.equal(c[0], "病害虫対策には使わない");
   assert.equal(c.length, 3);
 });
+
+test("N5b: 結果ページの判定がもともと使用NGなら「土づくりに使う場合」の一文を出さない", async () => {
+  const { buildIssueReply } = await import("../src/application/issue-reply");
+  const r = buildIssueReply({
+    query: "テスト木酢液", issue: 1, limitReason: "", rejectReason: "", rejectKind: "", siteUrl: "https://example.test/",
+    results: [{ query: "テスト木酢液", issue: 1, status: "skipped", id: "q-1", verdict: "不可", pageVerdict: "不可", reason: "病害虫対策としての使用は認められていないため" }],
+  });
+  assert.ok(r.body.includes("病害虫対策としての判定: 使用NG"));
+  assert.ok(!r.body.includes("土づくりに使う場合のもの"));
+});
