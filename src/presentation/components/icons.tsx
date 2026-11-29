@@ -87,3 +87,10 @@ export const Send = ({ className }: P) => (
     <path d="m21.854 2.147-10.94 10.939" />
   </svg>
 );
+export const Beaker = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M4.5 3h15" />
+    <path d="M6 3v16a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V3" />
+    <path d="M6 14h12" />
+  </svg>
+);

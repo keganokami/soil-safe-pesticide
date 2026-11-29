@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { entryCategoryOf } from "@/domain/display";
+import { SITE_NAME } from "@/domain/site";
 import { isIndexEntry, isSafeId, isVerdictFile, safeHref, type IndexEntry, type VerdictFile } from "@/domain/published";
 import { Result } from "@/presentation/components/Result";
 import { ErrorBoundary } from "@/presentation/components/ErrorBoundary";
 import { VerdictChip } from "@/presentation/components/verdict-style";
+import { MaterialBadge } from "@/presentation/components/MaterialBadge";
 import { RequestCard } from "@/presentation/components/RequestCard";
 import { Skeleton } from "@/presentation/components/Skeleton";
 import { ChevronLeft, ChevronRight, ExternalLink, Search, Sprout } from "@/presentation/components/icons";
@@ -117,7 +120,7 @@ export default function Home() {
           ) : (
             <p className="flex items-center gap-2 font-bold text-primary-strong">
               <Sprout className="h-6 w-6 text-primary" />
-              土にやさしい農薬チェッカー
+              {SITE_NAME}
             </p>
           )}
           <Link
@@ -161,7 +164,7 @@ export default function Home() {
             <p className="text-[15px] leading-relaxed text-muted">
               マンション共用スペースの
               <strong className="text-ink">150×150cmの区画</strong>
-              で、土の生き物を守り、こぼれても近くの川・植栽・住民に影響しないかを、農林水産省の登録情報と専門機関のデータをもとに判定しています。
+              で使う農薬・園芸資材（活力剤・肥料など）が、土の生き物を守り、こぼれても近くの川・植栽・住民に影響しないかを、農林水産省の登録情報・専門機関のデータ・メーカーの公表情報をもとに判定しています。
             </p>
 
             {/* まだ判定されていない商品 → リクエスト（常に見える位置に） */}
@@ -205,7 +208,10 @@ export default function Home() {
                       >
                         <span className="min-w-0 flex-1">
                           <span className="line-clamp-2 font-bold break-words">{e.name}</span>
-                          <span className="block truncate text-xs text-muted">{e.pesticideType}</span>
+                          <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                            <MaterialBadge category={entryCategoryOf(e)} registrationNumber={e.registrationNumber} materialType={e.materialType} />
+                            <span className="min-w-0 truncate text-xs text-muted">{e.pesticideType}</span>
+                          </span>
                         </span>
                         <VerdictChip verdict={e.verdict} />
                         <ChevronRight className="h-5 w-5 shrink-0 text-muted" />
@@ -238,6 +244,7 @@ export default function Home() {
             </a>
             。環境データはAIが公的機関・メーカー・専門データベースを調査して要約したものです。
           </p>
+          <p className="mt-2">農薬以外の資材は、メーカーが公表している成分・使い方をAIが調べて要約したものです。</p>
           <p className="mt-2">
             本判定は参考情報です。判定のしかたは
             <Link href="/criteria/" className="underline">

@@ -17,6 +17,10 @@
   --color-danger: #b91c1c;        /* 白文字 6.5:1 */
   --color-danger-soft: #fee2e2;
   --color-danger-strong: #991b1b;
+
+  /* 資材の区分の目印（農薬以外）。農薬は中立色（stone）。#075985 は #e0f2fe の上で約 7:1 */
+  --color-material-soft: #e0f2fe;
+  --color-material-strong: #075985;
 }
 
 html {

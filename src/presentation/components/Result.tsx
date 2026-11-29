@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { CRITERIA_VERSION } from "@/domain/criteria/version";
-import { cautionsHeading, isStaleCriteria, toResidentWording } from "@/domain/display";
+import {
+  NON_PESTICIDE_INTRO, PENDING_RESULT_NOTE, cautionsHeading, categoryOf, isPesticideSide, isStaleCriteria, materialBadgeOf, toResidentWording,
+} from "@/domain/display";
 import { criteriaVersionOf, safeHref, type VerdictFile } from "@/domain/published";
 import { isUsable, type Verdict } from "@/domain/verdict";
 import { formatDate } from "../format";
+import { MaterialBasis, PesticideBasis } from "./Basis";
+import { MaterialBadge } from "./MaterialBadge";
 import { AlertTriangle, ChevronDown, ExternalLink, ShieldAlert } from "./icons";
-import { LEVEL_STYLE, VERDICT_STYLE } from "./verdict-style";
+import { VERDICT_STYLE } from "./verdict-style";
 
 /** keyCautions が無い古いデータ向けに、既存項目から最重要の注意点を組み立てる */
 function cautionsOf(v: Verdict): string[] {
@@ -21,6 +24,10 @@ export function Result({ data }: { data: VerdictFile }) {
   const v = data.verdict;
   const s = VERDICT_STYLE[v.verdict];
   const ok = isUsable(v.verdict);
+  // 区分が無い古いデータは農薬として、今までどおり表示する
+  const category = categoryOf(v);
+  const pesticideSide = isPesticideSide(category);
+  const badge = materialBadgeOf(category, v.product.registrationNumber, v.materialAssessment?.materialType);
   const cautions = cautionsOf(v).map(toResidentWording);
   const version = criteriaVersionOf(data);
   // 条件付きOKの警告に出すリスク（中・高のみ、高を先に）
@@ -43,6 +50,14 @@ export function Result({ data }: { data: VerdictFile }) {
           <s.Icon className="mt-0.5 h-9 w-9 shrink-0" />
           <div className="min-w-0">
             <p className="line-clamp-2 text-sm break-words opacity-90">{v.product.name}</p>
+            <p className="mt-1">
+              <MaterialBadge
+                category={category}
+                registrationNumber={v.product.registrationNumber}
+                materialType={v.materialAssessment?.materialType}
+                onDark
+              />
+            </p>
             <h2 id="verdict-title" className="text-2xl leading-tight font-bold">
               {s.label}
             </h2>
@@ -53,6 +68,14 @@ export function Result({ data }: { data: VerdictFile }) {
       <p className="px-1 text-xs text-muted">
         判定日 {formatDate(data.generatedAt)}・判定基準 第{version}版
       </p>
+      {(category === "農薬以外の資材" || category === "指定保留資材") && (
+        <p className="rounded-2xl border border-material-strong/30 bg-material-soft px-4 py-3 text-sm leading-relaxed text-material-strong">
+          {NON_PESTICIDE_INTRO}
+        </p>
+      )}
+      {category === "指定保留資材" && (
+        <p className="rounded-2xl border border-line bg-stone-100 px-4 py-3 text-sm leading-relaxed">{PENDING_RESULT_NOTE}</p>
+      )}
       {isStaleCriteria(data) && (
         <p role="status" className="rounded-2xl border border-line bg-stone-100 px-4 py-3 text-sm">
           この判定は以前の判定基準（第{version}版）で作られています。現在の基準（第{CRITERIA_VERSION}版）での再判定を順次行っています。
@@ -60,7 +83,7 @@ export function Result({ data }: { data: VerdictFile }) {
       )}
 
       {/* ── ファーストビュー: 条件付きOKのリスク警告 ── */}
-      {v.verdict === "条件付き許可" && risks.length > 0 && (
+      {pesticideSide && v.verdict === "条件付き許可" && risks.length > 0 && (
         <section
           role="alert"
           aria-labelledby="risk-title"
@@ -113,7 +136,7 @@ export function Result({ data }: { data: VerdictFile }) {
           </ol>
           {ok && (
             <p className="mt-3 text-xs text-caution-strong">
-              製品ラベルの用法・用量を守り、ラベルに書かれていない作物には使わないでください。
+              {pesticideSide ? "製品ラベルの用法・用量を守り、ラベルに書かれていない作物には使わないでください。" : "製品ラベルの使い方・薄め方を守ってください。"}
             </p>
           )}
         </section>
@@ -152,33 +175,8 @@ export function Result({ data }: { data: VerdictFile }) {
           </Section>
         )}
 
-        <Section title="川・土への影響評価" defaultOpen={!ok}>
-          <ul className="space-y-4">
-            {(
-              [
-                ["川への影響", v.soilAssessment.aquaticRiskOnSpill],
-                ["土壌移動性", v.soilAssessment.mobility],
-                ["土壌残留性", v.soilAssessment.persistence],
-                ["土壌生物への影響（参考）", v.soilAssessment.soilOrganisms],
-              ] as const
-            ).map(([label, a]) => (
-              <li key={label}>
-                <div className="flex items-center gap-2">
-                  <span className="font-bold">{label}</span>
-                  <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${LEVEL_STYLE[a.level]}`}>
-                    リスク{a.level}
-                  </span>
-                </div>
-                {"labelWarning" in a && a.labelWarning && (
-                  <p className="mt-1 text-xs font-bold text-muted">ラベルの水産動植物の注意: {a.labelWarning}</p>
-                )}
-                <p className="mt-1 text-sm leading-relaxed text-stone-700">{a.detail}</p>
-              </li>
-            ))}
-          </ul>
-          <Link href="/criteria/" className="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-primary underline underline-offset-2">
-            リスクの区分と判定のしかた（判定基準）
-          </Link>
+        <Section title={pesticideSide ? "川・土への影響評価" : "判定の根拠（成分の公開状況と使い方）"} defaultOpen={!ok}>
+          {pesticideSide ? <PesticideBasis v={v} /> : <MaterialBasis v={v} />}
         </Section>
 
         {v.reasons.length > 0 && (
@@ -196,10 +194,13 @@ export function Result({ data }: { data: VerdictFile }) {
         <Section title="製品情報と出典">
           <dl className="space-y-1.5 text-sm">
             <Row k="商品名" v={v.product.name} />
-            <Row k="登録番号" v={v.product.registrationNumber || "なし（農薬登録なし）"} />
+            <Row k="区分" v={`${badge.label}${badge.sub ? `（${badge.sub}）` : ""}`} />
+            {(pesticideSide || v.product.registrationNumber || category === "防除をうたう未登録品") && (
+              <Row k="登録番号" v={v.product.registrationNumber || "なし（農薬登録なし）"} />
+            )}
             <Row k="種類" v={v.product.pesticideType} />
-            <Row k="有効成分" v={v.product.activeIngredients.join("、")} />
-            {v.product.registrant && <Row k="登録者" v={v.product.registrant} />}
+            <Row k={pesticideSide ? "有効成分" : "成分"} v={v.product.activeIngredients.join("、")} />
+            {v.product.registrant && <Row k={pesticideSide ? "登録者" : "メーカー"} v={v.product.registrant} />}
             <Row k="判定日" v={`${formatDate(data.generatedAt)}（判定基準 第${version}版）`} />
           </dl>
           <ul className="mt-4 space-y-1">
