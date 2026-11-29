@@ -32,8 +32,17 @@ export function CriteriaTabs({ pesticide, nonPesticide }: { pesticide: React.Rea
     };
     // 他のページから #non-pesticide などで来たときは、タブの位置まで移動する
     if (sync()) document.getElementById("criteria-tablist")?.scrollIntoView({ block: "start" });
+    // Next の Link 遷移では、マウントのあとで hash が入ることがあるため、次の描画でも確かめる
+    const raf = window.requestAnimationFrame(() => {
+      sync();
+    });
     window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
   }, []);
 
   const select = useCallback((id: TabId, focus: boolean) => {

@@ -196,7 +196,10 @@ export function Result({ data }: { data: VerdictFile }) {
             <Row k="商品名" v={v.product.name} />
             <Row k="区分" v={`${badge.label}${badge.sub ? `（${badge.sub}）` : ""}`} />
             {(pesticideSide || v.product.registrationNumber || category === "防除をうたう未登録品") && (
-              <Row k="登録番号" v={v.product.registrationNumber || "なし（農薬登録なし）"} />
+              <Row
+                k={pesticideSide || category === "防除をうたう未登録品" ? "登録番号" : "肥料の登録・届出番号"}
+                v={v.product.registrationNumber || "なし（農薬登録なし）"}
+              />
             )}
             <Row k="種類" v={v.product.pesticideType} />
             <Row k={pesticideSide ? "有効成分" : "成分"} v={v.product.activeIngredients.join("、")} />

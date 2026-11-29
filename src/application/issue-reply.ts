@@ -55,10 +55,11 @@ export function buildIssueReply(i: ReplyInput): { outcome: ReplyOutcome; body: s
     const label = r.verdict && (VERDICT_KINDS as readonly string[]).includes(r.verdict) ? VERDICT_LABEL[r.verdict] : (r.verdict ?? "");
     const badge = isMaterialCategory(r.category) ? materialBadgeOf(r.category, "") : null;
     const kind = badge ? `\n\n区分: ${badge.label}${badge.sub ? `（${badge.sub}）` : ""}` : "";
+    const why = r.reason ? `\n\n理由: ${r.reason}。\n※ すでにある判定は、土づくりに使う場合のものです。` : "";
     const name = r.name && r.name !== query ? `「${r.name}」（リクエスト「${query}」）` : `「${query}」`;
     return {
       outcome: "published",
-      body: `${name}の判定が${r.status === "skipped" ? "すでにあります" : "完了しました"}。\n\n**判定: ${label}**${kind}\n\n結果ページ（注意点・使い方・出典）: ${url}\n\n※ サイトへの反映には数分かかることがあります。`,
+      body: `${name}の判定が${r.status === "skipped" ? "すでにあります" : "完了しました"}。\n\n**判定: ${label}**${kind}${why}\n\n結果ページ（注意点・使い方・出典）: ${url}\n\n※ サイトへの反映には数分かかることがあります。`,
     };
   }
   if (r.status === "ambiguous") {

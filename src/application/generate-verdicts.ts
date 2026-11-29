@@ -1,5 +1,7 @@
 // 判定の生成（ユースケース）。ポート経由で FAMIC・AI・保存先を使う。
+import { isPendingPestRequest } from "../domain/criteria/material";
 import { decideVerdict } from "../domain/criteria/policy";
+import { R_PENDING } from "../domain/criteria/text";
 import { VERDICT_LABEL, categoryOf, isPesticideSide } from "../domain/display";
 import { CRITERIA_VERSION } from "../domain/criteria/version";
 import { isFreshVerdict, isVerdictFile, type VerdictFile } from "../domain/published";
@@ -24,6 +26,8 @@ export type RunResult = {
   verdict?: VerdictKind;
   /** 資材の区分（判定が出たときだけ） */
   category?: MaterialCategory;
+  /** 判定済みの結果を返すとき、今回のリクエストの目的では使えない理由（ファイルは書き換えない） */
+  reason?: string;
   message?: string;
   candidates?: string[];
   rejectKind?: RejectKind;
@@ -43,6 +47,21 @@ export type RunSummary = { results: RunResult[]; generated: number; failed: numb
 
 /** 農薬の登録番号（数字のみ） */
 const REG_NO_RE = /^[0-9]{1,6}$/;
+
+/** 判定済み（skipped）の結果。木酢液などの指定保留資材は、今回のリクエストが病害虫対策なら使用NG扱いで返す */
+function skippedResult(file: VerdictFile, crops: string | undefined): Omit<RunResult, "query" | "issue"> {
+  const category = categoryOf(file.verdict);
+  const pestUse = isPendingPestRequest(category, crops);
+  return {
+    status: "skipped",
+    id: file.id,
+    name: file.verdict.product.name,
+    verdict: pestUse ? "不可" : file.verdict.verdict,
+    category,
+    ...(pestUse ? { reason: R_PENDING } : {}),
+    message: "判定済み",
+  };
+}
 
 const errMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -93,7 +112,7 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
       const prev = forced ? null : await store.read(id).catch(() => null);
       // 期限内かつ現行の判定基準で作られたものは作り直さない（基準を改定したら自動で再判定）
       if (isVerdictFile(prev) && isFreshVerdict(prev, clock.now().getTime(), config.staleDays)) {
-        push({ status: "skipped", id, name: prev.verdict.product.name, verdict: prev.verdict.verdict, category: categoryOf(prev.verdict), message: "判定済み" });
+        push({ ...skippedResult(prev, e.req?.crops), id });
         continue;
       }
 
@@ -130,7 +149,7 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
           detail = found;
           const prev2 = await store.read(id).catch(() => null);
           if (isVerdictFile(prev2) && isFreshVerdict(prev2, clock.now().getTime(), config.staleDays)) {
-            push({ status: "skipped", id, name: prev2.verdict.product.name, verdict: prev2.verdict.verdict, category: categoryOf(prev2.verdict), message: "判定済み" });
+            push({ ...skippedResult(prev2, e.req?.crops), id });
             continue;
           }
           checked = sanitizeVerdict(await agent.run(buildVerdictRequest({ query: e.query, detail, req: e.req, model: config.model })), "generated");

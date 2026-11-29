@@ -6,7 +6,7 @@ import { EMPTY_USAGE, REQUIRED_AXIS_KEYS, isUsable, type Verdict, type VerdictKi
 import { classifyMaterial, SPECIFIC_MATERIAL_RE } from "./material";
 import {
   DILUTION_CAUTIONS, MATERIAL_DILUTION_CAUTIONS, MATERIAL_DILUTION_REASON, MATERIAL_SOLID_CAUTIONS, MATERIAL_SOLID_REASON,
-  MATERIAL_UNKNOWN_REASON, NON_PESTICIDE_PEST_CAUTION, PENDING_SOIL_CAUTION, R_CLAIM, R_PENDING, type RuleId,
+  MATERIAL_CLAIM_UNKNOWN_REASON, MATERIAL_UNKNOWN_REASON, NON_PESTICIDE_PEST_CAUTION, PENDING_SOIL_CAUTION, R_CLAIM, R_PENDING, R_UNCLASSIFIED, type RuleId,
 } from "./text";
 
 export type RuleOutcome = { rule: RuleId; verdict: VerdictKind; reason: string | null };
@@ -111,8 +111,11 @@ export function materialRuleOutcome(v: Verdict): RuleOutcome {
   if (m?.aquaticNotice === "強い注意あり") return ng("ラベルに水生生物への強い注意書きがあるため。雨水が直接川へ流れる場所では使いません");
   if (!m || m.disclosure === "非公表") return { rule: "undeterminable", verdict: "判定不能", reason: "成分がまったく公表されていないため" };
   const known = m.origin === "植物・食品由来" || m.origin === "肥料の登録・届出あり";
-  if (known && m.dilution === "そのまま使う" && m.poisonous === "該当しない") return { rule: "permit", verdict: "許可", reason: null };
+  if (known && m.dilution === "そのまま使う" && m.poisonous === "該当しない" && m.controlClaim === "うたっていない")
+    return { rule: "permit", verdict: "許可", reason: null };
   const cond = (reason: string): RuleOutcome => ({ rule: "conditional", verdict: "条件付き許可", reason });
+  // 防除をうたっていないことを確認できないときは、使用OKにしない
+  if (m.controlClaim === "不明") return cond(MATERIAL_CLAIM_UNKNOWN_REASON);
   if (m.dilution === "粒・固形・粉") return cond(MATERIAL_SOLID_REASON);
   if (m.dilution === "薄めて使う") return cond(MATERIAL_DILUTION_REASON);
   return cond(MATERIAL_UNKNOWN_REASON);
@@ -120,9 +123,9 @@ export function materialRuleOutcome(v: Verdict): RuleOutcome {
 
 /** 区分ごとにルールを振り分ける。crops は利用者の補足（使いたい作物・困っている虫や病気） */
 export function ruleOutcome(detail: PesticideDetail | null, v: Verdict, crops?: string): RuleOutcome {
-  const { category, useIntent } = classifyMaterial(detail, v, crops);
+  const { category, useIntent, unclassified } = classifyMaterial(detail, v, crops);
   if (isPesticideSide(category)) return pesticideRuleOutcome(detail, v);
-  if (category === "防除をうたう未登録品") return ng(R_CLAIM);
+  if (category === "防除をうたう未登録品") return ng(unclassified ? R_UNCLASSIFIED : R_CLAIM);
   if (category === "指定保留資材" && useIntent === "病害虫対策") return ng(R_PENDING);
   return materialRuleOutcome(v);
 }
@@ -149,40 +152,64 @@ function applyOverride(v: Verdict, o: Override): Verdict {
 
 const PEST_CAUTION_RE = /病害虫対策には使わない/;
 
+type CautionNeed = { ok: (c: string) => boolean; text: string };
+const lacksAll = (list: string[], n: CautionNeed) => !list.some(n.ok);
+
+/** 使用OK・条件付きOKの農薬以外の資材で、必ず入れる観点（既にあるかは観点ごとに確かめ、無い観点は決まった文言を足す） */
+function materialNeeds(dilution: string | undefined): CautionNeed[] {
+  if (dilution === "薄めて使う") {
+    return [
+      { ok: (c) => /トレ[イー]/.test(c), text: MATERIAL_DILUTION_CAUTIONS[0] },
+      { ok: (c) => /濃くしない/.test(c), text: MATERIAL_DILUTION_CAUTIONS[1] },
+      { ok: (c) => /(側溝|雨水桝).*流さない|流さない.*(側溝|雨水桝)/.test(c), text: MATERIAL_DILUTION_CAUTIONS[1] },
+    ];
+  }
+  if (dilution === "粒・固形・粉") {
+    return [
+      { ok: (c) => /混ぜ込|地表.*残さない/.test(c), text: MATERIAL_SOLID_CAUTIONS[0] },
+      { ok: (c) => /大雨|雨の(直)?前|予報/.test(c), text: MATERIAL_SOLID_CAUTIONS[1] },
+      { ok: (c) => /側溝|雨水桝/.test(c), text: MATERIAL_SOLID_CAUTIONS[1] },
+    ];
+  }
+  return [];
+}
+
 /**
  * 農薬以外の資材を使用OK・条件付きOKにするときの「必ず守ること」。上限は6件。
- * 必須の注意（先頭に入れるもの・不足分）を先に確保し、残りの枠にAIの注意を入れる
+ * 必須の観点（先頭の「病害虫対策には使わない」と、薄め方・粒固形の注意）は、AIの注意を削ってでも必ず残す。
+ * 足すかどうかは、6件に収めた後の配列で判定する
  */
 export function ensureMaterialCautions(v: Verdict): Verdict {
   if (!isUsable(v.verdict)) return v;
   const base = v.keyCautions ?? [];
-  const front: string[] = [];
-  const back: string[] = [];
   const category = v.product.materialCategory;
-  if (category === "指定保留資材" && !base.some((c) => PEST_CAUTION_RE.test(c))) front.push(PENDING_SOIL_CAUTION);
-  if (category === "農薬以外の資材" && v.product.useIntent === "病害虫対策" && !base.some((c) => PEST_CAUTION_RE.test(c))) front.push(NON_PESTICIDE_PEST_CAUTION);
-  const dilution = v.materialAssessment?.dilution;
-  const needs: { re: RegExp; text: string }[] =
-    dilution === "薄めて使う"
-      ? [{ re: /トレ[イー]/, text: MATERIAL_DILUTION_CAUTIONS[0] }, { re: /富栄養|濃くしない/, text: MATERIAL_DILUTION_CAUTIONS[1] }]
-      : dilution === "粒・固形・粉"
-        ? [{ re: /混ぜ込/, text: MATERIAL_SOLID_CAUTIONS[0] }, { re: /雨/, text: MATERIAL_SOLID_CAUTIONS[1] }]
-        : [];
-  for (const n of needs) if (!base.some((c) => n.re.test(c))) back.push(n.text);
-  if (!front.length && !back.length) return v;
-  // 6件に収める。必須の観点を満たすAIの注意は残し、それ以外を後ろから削る
+  const frontText =
+    category === "指定保留資材"
+      ? PENDING_SOIL_CAUTION
+      : category === "農薬以外の資材" && v.product.useIntent === "病害虫対策"
+        ? NON_PESTICIDE_PEST_CAUTION
+        : null;
+  const needs = materialNeeds(v.materialAssessment?.dilution);
+  if (!frontText && needs.length === 0) return v;
+
+  const missingTexts = (list: string[]) => [...new Set(needs.filter((n) => lacksAll(list, n)).map((n) => n.text))];
+  const missingFront = (list: string[]) => frontText !== null && !list.some((c) => PEST_CAUTION_RE.test(c));
+  const isProtected = (c: string) => (frontText !== null && PEST_CAUTION_RE.test(c)) || needs.some((n) => n.ok(c));
+
   const kept = [...base];
-  const room = Math.max(0, 6 - front.length - back.length);
-  while (kept.length > room) {
+  while (kept.length + (missingFront(kept) ? 1 : 0) + missingTexts(kept).length > 6) {
     let drop = -1;
     for (let i = kept.length - 1; i >= 0; i--) {
-      if (!needs.some((n) => n.re.test(kept[i]))) {
+      if (!isProtected(kept[i])) {
         drop = i;
         break;
       }
     }
     kept.splice(drop < 0 ? kept.length - 1 : drop, 1);
   }
+  const front = missingFront(kept) && frontText ? [frontText] : [];
+  const back = missingTexts(kept);
+  if (!front.length && !back.length && kept.length === base.length) return v;
   return { ...v, keyCautions: [...front, ...kept, ...back] };
 }
 

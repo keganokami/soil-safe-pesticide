@@ -49,6 +49,8 @@ export function materialBadgeOf(c: MaterialCategory, registrationNumber: string,
       return { kind: "pesticide", label: "農薬", sub: "特定防除資材" };
     case "防除をうたう未登録品":
       return { kind: "nonPesticide", label: "農薬登録なし" };
+    case "指定保留資材":
+      return { kind: "nonPesticide", label: "農薬以外", sub: "木酢液など" };
     default:
       return {
         kind: "nonPesticide",

@@ -44,7 +44,7 @@ test("判定の表示名は VERDICT_LABEL と一致し、内部名は出さな�
 
 test("列の見出し", () => {
   const sync = loadSync();
-  assert.deepEqual([...sync.SYNC_CURRENT_HEADERS], ["ID", "商品名", "区分", "種類", "登録番号", "判定", "判定日", "基準の版", "結果ページURL", "最終同期日時"]);
+  assert.deepEqual([...sync.SYNC_CURRENT_HEADERS], ["ID", "商品名", "区分", "種類", "登録番号", "判定", "状態", "判定日", "基準の版", "結果ページURL", "最終同期日時"]);
   assert.deepEqual([...sync.SYNC_HISTORY_HEADERS], ["記録日時", "ID", "商品名", "区分", "判定", "基準の版", "判定日", "変化"]);
 });
 
@@ -84,11 +84,11 @@ test("行の作り方（JST・住民向けの文言・区分）", () => {
     T1,
   );
   assert.equal(p.current.length, 3);
-  assert.deepEqual(p.current[0].slice(0, 9), ["24181", "ロハピ", "農薬", "", "24181", "条件付きOK", "2026-11-28", "6", "https://keganokami.github.io/soil-safe-pesticide/?id=24181"]);
-  assert.equal(p.current[0][9], "2026-11-29 09:00:00");
-  assert.deepEqual(p.current[1].slice(0, 8), ["q-0000000101", "みどりの活力液", "農薬以外（活力剤・肥料など）", "活力剤", "", "使用OK", "2026-11-28", "7"]);
+  assert.deepEqual(p.current[0].slice(0, 10), ["24181", "ロハピ", "農薬", "", "24181", "条件付きOK", "掲載中", "2026-11-28", "6", "https://keganokami.github.io/soil-safe-pesticide/?id=24181"]);
+  assert.equal(p.current[0][10], "2026-11-29 09:00:00");
+  assert.deepEqual(p.current[1].slice(0, 9), ["q-0000000101", "みどりの活力液", "農薬以外（活力剤・肥料など）", "活力剤", "", "使用OK", "掲載中", "2026-11-28", "7"]);
   assert.equal(p.current[2][1], "'=SUM(1)"); // 数式として解釈させない
-  assert.equal(p.current[2][7], "1"); // 古いデータは第1版
+  assert.equal(p.current[2][8], "1"); // 古いデータは第1版
   assert.deepEqual(p.history.map((h) => h[7]), ["新規", "新規", "新規"]);
   for (const row of [...p.current, ...p.history]) {
     for (const c of row) assert.ok(!/(?<!使用)許可|不可(?![欠能])/.test(String(c).replace("条件付き許可", "")), String(c));
@@ -102,7 +102,7 @@ test("同期は冪等。変化があったときだけ履歴に追記し、掲�
   // もう一度同じ内容で同期しても履歴は増えず、現在の判定は同じ（最終同期日時だけ変わる）
   const again = sync.planSync_(index, first.current, T2);
   assert.equal(again.history.length, 0);
-  assert.deepEqual(again.current.map((r) => r.slice(0, 9)), first.current.map((r) => r.slice(0, 9)));
+  assert.deepEqual(again.current.map((r) => r.slice(0, 10)), first.current.map((r) => r.slice(0, 10)));
   // 判定が変わった
   const changed = sync.planSync_([entry({ verdict: "不可" }), index[1]], first.current, T2);
   assert.deepEqual(changed.history.map((h) => [h[1], h[4], h[7]]), [["24181", "使用NG", "判定変更"]]);
@@ -112,8 +112,9 @@ test("同期は冪等。変化があったときだけ履歴に追記し、掲�
   // 掲載が終わった: 行は消さずに「掲載終了」、履歴は1回だけ
   const ended = sync.planSync_([index[1]], first.current, T2);
   assert.equal(ended.current.length, 2);
-  assert.equal(ended.current[0][5], "掲載終了");
-  assert.deepEqual(ended.history.map((h) => [h[1], h[4], h[7]]), [["24181", "掲載終了", "掲載終了"]]);
+  assert.equal(ended.current[0][6], "掲載終了"); // 状態の列
+  assert.equal(ended.current[0][5], "条件付きOK"); // 最後の判定は残す
+  assert.deepEqual(ended.history.map((h) => [h[1], h[4], h[7]]), [["24181", "条件付きOK", "掲載終了"]]);
   const endedAgain = sync.planSync_([index[1]], ended.current, "2026-12-01T00:00:00.000Z");
   assert.equal(endedAgain.history.length, 0);
   assert.deepEqual(endedAgain.current[0], ended.current[0]);
@@ -121,10 +122,19 @@ test("同期は冪等。変化があったときだけ履歴に追記し、掲�
   const back = sync.planSync_(index, ended.current, "2026-12-02T00:00:00.000Z");
   assert.deepEqual(back.history.map((h) => [h[1], h[7]]), [["24181", "新規"]]);
   assert.equal(back.current[0][5], "条件付きOK");
+  assert.equal(back.current[0][6], "掲載中");
 });
 
 test("index の検査（形式が違えば止める。判定が不明な行は記録しない）", () => {
   const sync = loadSync();
   assert.throws(() => sync.parseIndex_({}));
   assert.equal(sync.parseIndex_([entry(), { id: "x", verdict: "なにか" }, null, { verdict: "許可" }]).length, 1);
+});
+
+test("setupSheetSync: 開けない SHEET_ID は新しく作り直して更新する／既存の同期トリガーは重複して作らない", () => {
+  const t = read("gas/sheet-sync.gs");
+  const setup = t.slice(t.indexOf("function setupSheetSync()"), t.indexOf("function syncVerdicts()"));
+  assert.ok(/try\s*\{\s*ss = SpreadsheetApp\.openById\(id\)/.test(setup) && setup.includes("catch"));
+  assert.ok(setup.includes('props.setProperty("SHEET_ID", ss.getId())'));
+  assert.ok(setup.includes("if (!has)"));
 });
