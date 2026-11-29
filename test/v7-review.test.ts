@@ -179,3 +179,11 @@ test("14: FAMIC の登録情報がある農薬の全フィクスチャ × AI の
     }
   }
 });
+
+test("4b: 「草花」「枯らさないように」は病害虫・除草の目的とみなさない", async () => {
+  const { resolveIntent } = await import("../src/domain/criteria/material");
+  assert.equal(resolveIntent(undefined, "草花の土づくり"), "土づくり・生育");
+  assert.equal(resolveIntent(undefined, "ミニトマトを枯らさないように元気にしたい"), "土づくり・生育");
+  assert.equal(resolveIntent(undefined, "通路の雑草を枯らしたい"), "病害虫対策");
+  assert.equal(resolveIntent(undefined, "草むしりの代わりに"), "病害虫対策");
+});
