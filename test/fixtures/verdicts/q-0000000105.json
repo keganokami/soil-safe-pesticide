@@ -1,0 +1,84 @@
+{
+  "id": "q-0000000105",
+  "query": "天然木酢液",
+  "generatedAt": "2026-11-29T00:00:00.000Z",
+  "model": "fixture",
+  "criteriaVersion": 7,
+  "detail": null,
+  "verdict": {
+    "verdict": "条件付き許可",
+    "summary": "土づくりに使う場合の判定です。病害虫対策には使えません。",
+    "keyCautions": [
+      "病害虫対策には使わない（土づくりの資材としてだけ使う）",
+      "薄めるときは、排水口・側溝から離れた場所でトレイの上で行い、必要な量だけ作る",
+      "規定より濃くしない。残った液を側溝・雨水桝に流さない（肥料分は川の富栄養化の原因になる）"
+    ],
+    "product": {
+      "name": "天然木酢液",
+      "registrationNumber": "",
+      "registrant": "架空メーカー",
+      "pesticideType": "木酢液",
+      "activeIngredients": [
+        "木酢液"
+      ],
+      "isRegisteredPesticide": false,
+      "agentKind": "化学剤",
+      "materialCategory": "指定保留資材",
+      "useIntent": "土づくり・生育",
+      "identified": true
+    },
+    "materialAssessment": {
+      "materialType": "土壌改良材・用土",
+      "disclosure": "主な成分のみ公表",
+      "origin": "植物・食品由来",
+      "dilution": "薄めて使う",
+      "poisonous": "該当しない",
+      "aquaticNotice": "注意なし",
+      "controlClaim": "うたっていない",
+      "detail": "架空の製品のため、成分表示は試験用の記述です"
+    },
+    "soilAssessment": {
+      "persistence": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "mobility": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "soilOrganisms": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "aquaticRiskOnSpill": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません",
+        "labelWarning": "確認できず"
+      }
+    },
+    "reasons": [
+      "薄めて使う製品のため、薄める作業とこぼれ対策を守ることを条件に条件付きOKとしています"
+    ],
+    "usage": {
+      "targetCropsAndPests": "鉢・プランターの野菜や花",
+      "dilution": "ラベルのとおり",
+      "amountForPlot": "ラベルの量を守る",
+      "timing": "ラベルのとおり",
+      "maxApplications": "ラベルのとおり",
+      "method": "ラベルのとおり",
+      "soilProtectionTips": [
+        "土に直接かけすぎない"
+      ],
+      "spillPrevention": [
+        "区画の外にこぼさない"
+      ]
+    },
+    "alternatives": [],
+    "sources": [
+      {
+        "title": "メーカーの製品ページ（架空）",
+        "url": "https://example.com/q-0000000105"
+      }
+    ]
+  }
+}

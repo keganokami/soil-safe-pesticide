@@ -1,0 +1,86 @@
+{
+  "id": "q-0000000103",
+  "query": "薄めて使う液肥エース",
+  "generatedAt": "2026-11-29T00:00:00.000Z",
+  "model": "fixture",
+  "criteriaVersion": 7,
+  "detail": null,
+  "verdict": {
+    "verdict": "条件付き許可",
+    "summary": "薄めて使う液体肥料です。濃くしないことが大切です。",
+    "keyCautions": [
+      "規定の倍率を守る",
+      "薄めるときは、排水口・側溝から離れた場所でトレイの上で行い、必要な量だけ作る",
+      "規定より濃くしない。残った液を側溝・雨水桝に流さない（肥料分は川の富栄養化の原因になる）"
+    ],
+    "product": {
+      "name": "薄めて使う液肥エース",
+      "registrationNumber": "",
+      "registrant": "架空メーカー",
+      "pesticideType": "液体肥料",
+      "activeIngredients": [
+        "窒素",
+        "リン酸",
+        "カリ"
+      ],
+      "isRegisteredPesticide": false,
+      "agentKind": "化学剤",
+      "materialCategory": "農薬以外の資材",
+      "useIntent": "土づくり・生育",
+      "identified": true
+    },
+    "materialAssessment": {
+      "materialType": "化学肥料",
+      "disclosure": "全成分公表",
+      "origin": "肥料の登録・届出あり",
+      "dilution": "薄めて使う",
+      "poisonous": "該当しない",
+      "aquaticNotice": "注意なし",
+      "controlClaim": "うたっていない",
+      "detail": "架空の製品のため、成分表示は試験用の記述です"
+    },
+    "soilAssessment": {
+      "persistence": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "mobility": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "soilOrganisms": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "aquaticRiskOnSpill": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません",
+        "labelWarning": "確認できず"
+      }
+    },
+    "reasons": [
+      "薄めて使う製品のため、薄める作業とこぼれ対策を守ることを条件に条件付きOKとしています"
+    ],
+    "usage": {
+      "targetCropsAndPests": "鉢・プランターの野菜や花",
+      "dilution": "ラベルのとおり",
+      "amountForPlot": "ラベルの量を守る",
+      "timing": "ラベルのとおり",
+      "maxApplications": "ラベルのとおり",
+      "method": "ラベルのとおり",
+      "soilProtectionTips": [
+        "土に直接かけすぎない"
+      ],
+      "spillPrevention": [
+        "区画の外にこぼさない"
+      ]
+    },
+    "alternatives": [],
+    "sources": [
+      {
+        "title": "メーカーの製品ページ（架空）",
+        "url": "https://example.com/q-0000000103"
+      }
+    ]
+  }
+}

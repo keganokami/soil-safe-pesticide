@@ -61,5 +61,89 @@
     "pesticideType": "MEP乳剤",
     "verdict": "不可",
     "generatedAt": "2026-11-28T13:45:00.270Z"
+  },
+  {
+    "id": "q-0000000101",
+    "query": "みどりの活力液",
+    "name": "みどりの活力液",
+    "registrationNumber": "",
+    "pesticideType": "植物活力剤",
+    "verdict": "条件付き許可",
+    "generatedAt": "2026-11-29T00:00:00.000Z",
+    "criteriaVersion": 7,
+    "materialCategory": "農薬以外の資材",
+    "materialType": "活力剤"
+  },
+  {
+    "id": "q-0000000102",
+    "query": "そのまま使える液肥ソフト",
+    "name": "そのまま使える液肥ソフト",
+    "registrationNumber": "",
+    "pesticideType": "液体肥料",
+    "verdict": "許可",
+    "generatedAt": "2026-11-29T00:00:00.000Z",
+    "criteriaVersion": 7,
+    "materialCategory": "農薬以外の資材",
+    "materialType": "化学肥料"
+  },
+  {
+    "id": "q-0000000103",
+    "query": "薄めて使う液肥エース",
+    "name": "薄めて使う液肥エース",
+    "registrationNumber": "",
+    "pesticideType": "液体肥料",
+    "verdict": "条件付き許可",
+    "generatedAt": "2026-11-29T00:00:00.000Z",
+    "criteriaVersion": 7,
+    "materialCategory": "農薬以外の資材",
+    "materialType": "化学肥料"
+  },
+  {
+    "id": "q-0000000104",
+    "query": "虫よけハーブスプレー",
+    "name": "虫よけハーブスプレー",
+    "registrationNumber": "",
+    "pesticideType": "忌避剤",
+    "verdict": "不可",
+    "generatedAt": "2026-11-29T00:00:00.000Z",
+    "criteriaVersion": 7,
+    "materialCategory": "防除をうたう未登録品",
+    "materialType": "その他"
+  },
+  {
+    "id": "q-0000000105",
+    "query": "天然木酢液",
+    "name": "天然木酢液",
+    "registrationNumber": "",
+    "pesticideType": "木酢液",
+    "verdict": "条件付き許可",
+    "generatedAt": "2026-11-29T00:00:00.000Z",
+    "criteriaVersion": 7,
+    "materialCategory": "指定保留資材",
+    "materialType": "土壌改良材・用土"
+  },
+  {
+    "id": "q-0000000106",
+    "query": "ひみつの活力水",
+    "name": "ひみつの活力水",
+    "registrationNumber": "",
+    "pesticideType": "植物活力剤",
+    "verdict": "判定不能",
+    "generatedAt": "2026-11-29T00:00:00.000Z",
+    "criteriaVersion": 7,
+    "materialCategory": "農薬以外の資材",
+    "materialType": "活力剤"
+  },
+  {
+    "id": "q-0000000107",
+    "query": "粒状の有機肥料ミニ",
+    "name": "粒状の有機肥料ミニ",
+    "registrationNumber": "",
+    "pesticideType": "有機肥料",
+    "verdict": "条件付き許可",
+    "generatedAt": "2026-11-29T00:00:00.000Z",
+    "criteriaVersion": 7,
+    "materialCategory": "農薬以外の資材",
+    "materialType": "有機肥料"
   }
 ]
