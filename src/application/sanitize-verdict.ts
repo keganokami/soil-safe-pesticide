@@ -2,13 +2,32 @@
 import { isObj, isStr, isStrArr } from "../domain/guards";
 import { cleanText, findNgWord, isSafeUrl } from "../domain/text";
 import {
-  RISK_AXIS_KEYS, isAgentKind, isLabelWarning, isLevel, isVerdictKind,
-  type Assessment, type RiskAxisKey, type Verdict,
+  RISK_AXIS_KEYS, isAgentKind, isAquaticNotice, isControlClaim, isDilution, isDisclosure, isLabelWarning, isLevel, isMaterialCategory,
+  isMaterialType, isOrigin, isPoisonStatus, isUseIntent, isVerdictKind,
+  type Assessment, type MaterialAssessment, type RiskAxisKey, type Verdict,
 } from "../domain/verdict";
 
 export type SanitizeMode = "generated" | "published";
 export type SanitizeResult = { ok: true; verdict: Verdict } | { ok: false; reason: string };
 
+
+/**
+ * 農薬以外の資材の評価。無い・オブジェクトでなければ付けない（農薬には無い）。
+ * 値が不正・欠落なら安全側の既定値にする（非公表・不明・確認できず。判定不能か条件付きOKになり、使用OKにはならない）
+ */
+function materialAssessmentOf(raw: unknown, t: (s: unknown, n: number) => string): MaterialAssessment | undefined {
+  if (!isObj(raw)) return undefined;
+  return {
+    materialType: isMaterialType(raw.materialType) ? raw.materialType : "その他",
+    disclosure: isDisclosure(raw.disclosure) ? raw.disclosure : "非公表",
+    origin: isOrigin(raw.origin) ? raw.origin : "その他・不明",
+    dilution: isDilution(raw.dilution) ? raw.dilution : "不明",
+    poisonous: isPoisonStatus(raw.poisonous) ? raw.poisonous : "不明",
+    aquaticNotice: isAquaticNotice(raw.aquaticNotice) ? raw.aquaticNotice : "確認できず",
+    controlClaim: isControlClaim(raw.controlClaim) ? raw.controlClaim : "不明",
+    detail: t(raw.detail, 800),
+  };
+}
 
 /**
  * 不合格なら { ok:false, reason }、合格なら長さ制限・URL除外済みの判定を返す。
@@ -50,6 +69,12 @@ export function sanitizeVerdict(raw: unknown, mode: SanitizeMode): SanitizeResul
       isRegisteredPesticide: p.isRegisteredPesticide === true,
       // 有効成分による分け方。不正・欠落は、生成直後なら「化学剤」（厳しい側）、公開前の再検査なら付けない
       ...(isAgentKind(p.agentKind) ? { agentKind: p.agentKind } : mode === "generated" ? { agentKind: "化学剤" as const } : {}),
+      // 資材の区分（最終的にはポリシーがコードで決め直す）。不正・欠落は付けない
+      ...(isMaterialCategory(p.materialCategory) ? { materialCategory: p.materialCategory } : {}),
+      // 使いたい目的。不正・欠落は、生成直後なら「読み取れない」、公開前の再検査なら付けない
+      ...(isUseIntent(p.useIntent) ? { useIntent: p.useIntent } : mode === "generated" ? { useIntent: "読み取れない" as const } : {}),
+      // 製品を特定できたか。不正・欠落は、生成直後なら false（厳しい側）、公開前の再検査なら付けない
+      ...(typeof p.identified === "boolean" ? { identified: p.identified } : mode === "generated" ? { identified: false } : {}),
     },
     soilAssessment: {
       persistence: axis("persistence"),
@@ -74,6 +99,8 @@ export function sanitizeVerdict(raw: unknown, mode: SanitizeMode): SanitizeResul
       .slice(0, 20)
       .map((s) => ({ title: t(s.title, 200), url: s.url as string })),
   };
+  const ma = materialAssessmentOf(v.materialAssessment, t);
+  if (ma) out.materialAssessment = ma;
   if (!out.summary || !out.product.name) return { ok: false, reason: "要旨または製品名が空です" };
   const ng = findNgWord(JSON.stringify(out), "output");
   if (ng) return { ok: false, reason: `出力に不適切な語句が含まれています（${ng}）` };

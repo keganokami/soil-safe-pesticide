@@ -3,7 +3,9 @@ import { CRITERIA_VERSION } from "./criteria/version";
 import { isObj, isPositiveInt, isStr, isStrArr } from "./guards";
 import { REGISTRATION_NUMBER_PATTERN, type PesticideDetail } from "./registration";
 import { cleanText } from "./text";
-import { LABEL_WARNINGS, isAgentKind, LEVELS, RISK_AXIS_KEYS, USAGE_LIST_KEYS, USAGE_TEXT_KEYS, VERDICT_KINDS, type Verdict, type VerdictKind } from "./verdict";
+import {
+  LABEL_WARNINGS, isAgentKind, isAquaticNotice, isControlClaim, isDilution, isDisclosure, isMaterialCategory, isMaterialType, isOrigin,
+  isPoisonStatus, isUseIntent, LEVELS, RISK_AXIS_KEYS, USAGE_LIST_KEYS, USAGE_TEXT_KEYS, VERDICT_KINDS, type MaterialCategory, type MaterialType, type Verdict, type VerdictKind } from "./verdict";
 
 /** public/data/index.json の1行 */
 export type IndexEntry = {
@@ -15,6 +17,8 @@ export type IndexEntry = {
   verdict: VerdictKind;
   generatedAt: string; // ISO8601
   criteriaVersion?: number; // 判定に使った基準の版。古いデータには無い
+  materialCategory?: MaterialCategory; // 資材の区分。古いデータには無い（農薬として扱う）
+  materialType?: MaterialType; // 農薬以外の資材の種類。あるときだけ
 };
 
 /** public/data/verdicts/<id>.json */
@@ -59,6 +63,8 @@ export function toIndexEntry(
     verdict: v.verdict,
     generatedAt: data.generatedAt,
     criteriaVersion: criteriaVersionOf(data),
+    ...(v.product.materialCategory ? { materialCategory: v.product.materialCategory } : {}),
+    ...(v.materialAssessment ? { materialType: v.materialAssessment.materialType } : {}),
   };
 }
 
@@ -77,7 +83,16 @@ export function isIndexEntry(e: unknown): e is IndexEntry {
   return (
     isObj(e) && isSafeId(e.id) && isStr(e.name) && isStr(e.query) && isStr(e.pesticideType) &&
     isStr(e.registrationNumber) && isStr(e.generatedAt) &&
-    (e.criteriaVersion === undefined || isPositiveInt(e.criteriaVersion)) && (VERDICT_KINDS as readonly string[]).includes(e.verdict as string)
+    (e.criteriaVersion === undefined || isPositiveInt(e.criteriaVersion)) &&
+    (e.materialCategory === undefined || isMaterialCategory(e.materialCategory)) &&
+    (e.materialType === undefined || isMaterialType(e.materialType)) && (VERDICT_KINDS as readonly string[]).includes(e.verdict as string)
+  );
+}
+
+export function isMaterialAssessment(m: unknown): boolean {
+  return (
+    isObj(m) && isMaterialType(m.materialType) && isDisclosure(m.disclosure) && isOrigin(m.origin) && isDilution(m.dilution) &&
+    isPoisonStatus(m.poisonous) && isAquaticNotice(m.aquaticNotice) && isControlClaim(m.controlClaim) && isStr(m.detail)
   );
 }
 
@@ -97,6 +112,10 @@ export function isVerdictFile(d: unknown): d is VerdictFile {
     if (!isStr(u[k])) return false;
   }
   if (p.agentKind !== undefined && !isAgentKind(p.agentKind)) return false;
+  if (p.materialCategory !== undefined && !isMaterialCategory(p.materialCategory)) return false;
+  if (p.useIntent !== undefined && !isUseIntent(p.useIntent)) return false;
+  if (p.identified !== undefined && typeof p.identified !== "boolean") return false;
+  if (v.materialAssessment !== undefined && !isMaterialAssessment(v.materialAssessment)) return false;
   const lw = (sa.aquaticRiskOnSpill as Record<string, unknown>).labelWarning;
   if (lw !== undefined && !(LABEL_WARNINGS as readonly string[]).includes(lw as string)) return false;
   if (!USAGE_LIST_KEYS.every((k) => isStrArr(u[k])) || !Array.isArray(v.sources)) return false;

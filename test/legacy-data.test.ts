@@ -71,3 +71,20 @@ test("old index entries without criteriaVersion still pass isIndexEntry", () => 
     assert.ok(isIndexEntry(old));
   }
 });
+
+test("第7版の項目: 不正な区分・種類は検査で弾く、無ければ通る", () => {
+  const f = clone(loadFixture("24181"));
+  assert.ok(isVerdictFile(f));
+  const bad = clone(f) as unknown as { verdict: { product: Record<string, unknown> } };
+  bad.verdict.product.materialCategory = "なにか";
+  assert.equal(isVerdictFile(bad), false);
+  const ok = clone(f);
+  ok.verdict.product.materialCategory = "農薬以外の資材";
+  assert.ok(isVerdictFile(ok));
+  const badMa = clone(ok) as unknown as { verdict: { materialAssessment?: unknown } };
+  badMa.verdict.materialAssessment = { materialType: "活力剤" };
+  assert.equal(isVerdictFile(badMa), false);
+  const e = { ...toIndexEntry(f.id, f, f.verdict), materialCategory: "なにか" };
+  assert.equal(isIndexEntry(e), false);
+  assert.ok(isIndexEntry({ ...toIndexEntry(f.id, f, f.verdict), materialCategory: "指定保留資材", materialType: "活力剤" }));
+});
