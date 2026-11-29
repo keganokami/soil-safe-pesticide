@@ -39,6 +39,9 @@ export type GenerateDeps = {
 
 export type RunSummary = { results: RunResult[]; generated: number; failed: number };
 
+/** 農薬の登録番号（数字のみ） */
+const REG_NO_RE = /^[0-9]{1,6}$/;
+
 const errMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): Promise<RunSummary> {
@@ -80,8 +83,8 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
       push({ status: "ambiguous", candidates: resolved.candidates });
       continue;
     }
-    const id = resolved.id;
-    const detail = resolved.kind === "found" ? resolved.detail : null;
+    let id = resolved.id;
+    let detail = resolved.kind === "found" ? resolved.detail : null;
 
     try {
       // 強制のときは既存ファイルを読まない（壊れていても作り直せるように）。読めない・壊れている場合は期限切れ扱い
@@ -106,11 +109,34 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
       const raw = await agent.run(buildVerdictRequest({ query: e.query, detail, req: e.req, model: config.model }));
 
       // ③ 出力ゲート
-      const checked = sanitizeVerdict(raw, "generated");
+      let checked = sanitizeVerdict(raw, "generated");
       if (!checked.ok) {
         log.report(`- 🚫 ${e.query} (${id}): 出力ゲートで除外（${checked.reason}）`);
         push({ status: "rejected", message: "判定結果が公開基準を満たしませんでした", rejectKind: "output_gate" });
         continue;
+      }
+      // 表記ゆれ（「スプレイ」など）で FAMIC 検索に掛からなかったが、AI が登録番号を特定できた場合は、
+      // その番号で登録情報を引き直す。見つかれば正式な番号で扱い（既存の判定があればそれを案内）、
+      // 適用表つきで判定し直す（適用表が無いと「そのまま使えるスプレー」などの判定ができないため）
+      const aiRegNo = checked.verdict.product.registrationNumber?.trim() ?? "";
+      if (!detail && REG_NO_RE.test(aiRegNo)) {
+        const found = await registrations.getDetail(aiRegNo).catch(() => null);
+        if (found) {
+          log.report(`- 🔁 ${e.query}: 登録番号 ${aiRegNo} の登録情報で判定し直します`);
+          id = aiRegNo;
+          detail = found;
+          const prev2 = await store.read(id).catch(() => null);
+          if (isVerdictFile(prev2) && isFreshVerdict(prev2, clock.now().getTime(), config.staleDays)) {
+            push({ status: "skipped", id, name: prev2.verdict.product.name, verdict: prev2.verdict.verdict, message: "判定済み" });
+            continue;
+          }
+          checked = sanitizeVerdict(await agent.run(buildVerdictRequest({ query: e.query, detail, req: e.req, model: config.model })), "generated");
+          if (!checked.ok) {
+            log.report(`- 🚫 ${e.query} (${id}): 出力ゲートで除外（${checked.reason}）`);
+            push({ status: "rejected", message: "判定結果が公開基準を満たしませんでした", rejectKind: "output_gate" });
+            continue;
+          }
+        }
       }
       // 製品を特定できず（FAMICに無く）AIも判定不能とした場合は公開しない。
       // AI の当初の判定で見る（決定的ルールが「農薬登録が無い」として使用NGに直すと、表記ミスの入力が誤って掲載されるため）
