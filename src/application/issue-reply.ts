@@ -43,7 +43,7 @@ export function buildIssueReply(i: ReplyInput): { outcome: ReplyOutcome; body: s
     if (i.rejectReason) {
       return {
         outcome: "rejected",
-        body: `このリクエストは受け付けられませんでした（${i.rejectReason}）。\n\nこのサービスは、日本で販売されている**農薬の商品名**の判定専用です。商品名を確認のうえ、新しくIssueを立ててください。`,
+        body: `このリクエストは受け付けられませんでした（${i.rejectReason}）。\n\nこのサービスは、日本で販売されている**農薬の商品名**の判定専用です。商品名を確認のうえ、フォームからもう一度リクエストしてください。`,
       };
     }
     return { outcome: "failed", body: "受付処理でエラーが発生しました。管理者が確認します。" };
@@ -53,9 +53,10 @@ export function buildIssueReply(i: ReplyInput): { outcome: ReplyOutcome; body: s
   if (r.status === "generated" || r.status === "skipped") {
     const url = `${siteUrl}?id=${encodeURIComponent(r.id ?? "")}`;
     const label = r.verdict && (VERDICT_KINDS as readonly string[]).includes(r.verdict) ? VERDICT_LABEL[r.verdict] : (r.verdict ?? "");
+    const name = r.name && r.name !== query ? `「${r.name}」（リクエスト「${query}」）` : `「${query}」`;
     return {
       outcome: "published",
-      body: `「${query}」の判定が${r.status === "skipped" ? "すでにあります" : "完了しました"}。\n\n**判定: ${label}**\n\n結果ページ（注意点・使い方・出典）: ${url}\n\n※ サイトへの反映には数分かかることがあります。`,
+      body: `${name}の判定が${r.status === "skipped" ? "すでにあります" : "完了しました"}。\n\n**判定: ${label}**\n\n結果ページ（注意点・使い方・出典）: ${url}\n\n※ サイトへの反映には数分かかることがあります。`,
     };
   }
   if (r.status === "ambiguous") {
@@ -68,14 +69,14 @@ export function buildIssueReply(i: ReplyInput): { outcome: ReplyOutcome; body: s
       .join("\n");
     return {
       outcome: "ambiguous",
-      body: `「${query}」に当てはまる製品が複数見つかりました。下の候補から**登録番号**を選び、このIssueを編集して「登録番号」欄に数字を入れてください。編集すると自動で再判定します。\n\n${list}`,
+      body: `「${query}」に当てはまる製品が複数見つかりました。下の候補から**登録番号**を選び、フォームの「登録番号」欄にその数字を入れて、もう一度リクエストしてください（GitHubから立てたIssueなら、このIssueの「登録番号」欄を編集しても自動で再判定します）。\n\n${list}`,
     };
   }
   if (r.status === "rejected") {
     if (r.rejectKind === "off_topic" || r.rejectKind === "ng_word") return { outcome: "blocked", body: BLOCKED_BODY };
     return {
       outcome: "rejected",
-      body: `「${query}」は判定の対象外と判断しました（${r.message ?? "農薬の商品名として確認できませんでした"}）。サイトには掲載しません。\n\nこのサービスは、日本で販売されている**農薬・園芸資材の商品名**の判定専用です。正しい商品名がわかる場合は、ラベルの登録番号を添えて新しくIssueを立ててください。`,
+      body: `「${query}」は判定の対象外と判断しました（${r.message ?? "農薬の商品名として確認できませんでした"}）。サイトには掲載しません。\n\nこのサービスは、日本で販売されている**農薬・園芸資材の商品名**の判定専用です。正しい商品名がわかる場合は、ラベルの登録番号を添えて、フォームからもう一度リクエストしてください。`,
     };
   }
   return { outcome: "failed", body: `「${query}」の判定中にエラーが発生しました。管理者が確認します。` };

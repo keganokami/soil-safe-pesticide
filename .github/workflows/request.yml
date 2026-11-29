@@ -133,13 +133,17 @@ jobs:
           [ -f reply.md ] && gh issue comment "$ISSUE" -R "$R" --body-file reply.md
           case "$OUTCOME" in
             published)
-              gh issue edit "$ISSUE" -R "$R" --remove-label 要確認 --remove-label 上限 || true
+              # 付いていないラベルを外すと gh がまとめて失敗するので、1つずつ外す
+              gh issue edit "$ISSUE" -R "$R" --remove-label 要確認 > /dev/null 2>&1 || true
+              gh issue edit "$ISSUE" -R "$R" --remove-label 上限 > /dev/null 2>&1 || true
               gh issue close "$ISSUE" -R "$R" --reason completed ;;
             rejected)
-              gh issue edit "$ISSUE" -R "$R" --add-label 対象外 --remove-label 要確認 || true
+              gh issue edit "$ISSUE" -R "$R" --add-label 対象外 || true
+              gh issue edit "$ISSUE" -R "$R" --remove-label 要確認 > /dev/null 2>&1 || true
               gh issue close "$ISSUE" -R "$R" --reason "not planned" ;;
             blocked)
-              gh issue edit "$ISSUE" -R "$R" --add-label 対象外 --remove-label 要確認 || true
+              gh issue edit "$ISSUE" -R "$R" --add-label 対象外 || true
+              gh issue edit "$ISSUE" -R "$R" --remove-label 要確認 > /dev/null 2>&1 || true
               gh api -X PATCH "repos/$R/issues/$ISSUE" -f title="対象外のリクエスト" -f body="" > /dev/null
               gh issue close "$ISSUE" -R "$R" --reason "not planned"
               gh issue lock "$ISSUE" -R "$R" --reason off_topic || true ;;
