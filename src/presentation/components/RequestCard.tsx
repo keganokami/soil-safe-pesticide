@@ -1,5 +1,7 @@
+import { entryCategoryOf } from "@/domain/display";
 import type { IndexEntry } from "@/domain/published";
 import { requestUrl } from "../request-url";
+import { MaterialBadge } from "./MaterialBadge";
 import { Send } from "./icons";
 
 /** 未判定の商品のリクエスト導線。検索欄に入力した語はフォームに引き継ぐ。判定済みの商品名なら結果へ案内する */
@@ -10,6 +12,9 @@ export function RequestCard({ query, exact, onOpen }: { query: string; exact: In
         <h2 id="req-title" className="font-bold break-words text-primary-strong">
           「{exact.name}」は判定済みです
         </h2>
+        <p className="mt-1.5">
+          <MaterialBadge category={entryCategoryOf(exact)} registrationNumber={exact.registrationNumber} materialType={exact.materialType} />
+        </p>
         <a
           href={`?id=${encodeURIComponent(exact.id)}`}
           onClick={(ev) => {
@@ -31,7 +36,7 @@ export function RequestCard({ query, exact, onOpen }: { query: string; exact: In
         まだ判定されていない商品は？
       </h2>
       <p className="mt-1 text-sm leading-relaxed text-ink">
-        商品名を送ると自動で判定し、数分〜十数分でこのサイトに追加されます（登録不要・1分）。
+        農薬のほか、活力剤・液体肥料・土壌改良材なども受け付けます。商品名を送ると自動で判定し、数分〜十数分でこのサイトに追加されます（登録不要・1分）。
       </p>
       <a
         href={href}
