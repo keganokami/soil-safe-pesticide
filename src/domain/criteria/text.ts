@@ -254,6 +254,8 @@ export const EXPERT_REVIEW_NOTE = "専門家に確認中の案です（確認事
 
 /** 防除をうたう未登録品の使用NGの理由 */
 export const R_CLAIM = "農薬登録が無いのに防除効果をうたっているため";
+/** 区分を確認できないもの（登録農薬とも特定防除資材とも農薬以外の資材とも言えない）の使用NGの理由 */
+export const R_UNCLASSIFIED = "資材の区分（農薬登録・特定防除資材・農薬以外の資材のどれか）を確認できないため";
 /** 指定保留資材を病害虫対策に使う場合の使用NGの理由 */
 export const R_PENDING =
   "病害虫対策としての使用は認められていないため（木酢液などは特定防除資材の指定が国で保留されたままで、効果と安全性が確認されていません）";
@@ -326,6 +328,7 @@ export const MATERIAL_SOLID_CAUTIONS = [
 ];
 export const MATERIAL_SOLID_REASON = "粒・固形の資材のため、土に混ぜ込むことと雨の前に撒かないことを条件に条件付きOKとしています";
 export const MATERIAL_DILUTION_REASON = "薄めて使う製品のため、薄める作業とこぼれ対策を守ることを条件に条件付きOKとしています";
+export const MATERIAL_CLAIM_UNKNOWN_REASON = "防除をうたっていないことを確認できないため、条件付きOKとしています";
 export const MATERIAL_UNKNOWN_REASON = "成分の由来・使い方・毒性のいずれかを確認できないため、条件付きOKとしています";
 
 /** 指定保留資材を土づくりに使うときの注意 */

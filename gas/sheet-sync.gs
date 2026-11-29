@@ -21,16 +21,17 @@ const SYNC_SHEET_TITLE = "菜園で使える？資材チェック 判定記録";
 const SYNC_SHEET_CURRENT = "現在の判定";
 const SYNC_SHEET_HISTORY = "履歴";
 const SYNC_ENDED = "掲載終了";
+const SYNC_ACTIVE = "掲載中";
 
 // 住民向けの判定の呼び方（src/domain/display.ts の VERDICT_LABEL と一致させる。test/contracts.test.ts が確認する）
 const SYNC_VERDICT_LABEL = { "許可": "使用OK", "条件付き許可": "条件付きOK", "不可": "使用NG", "判定不能": "判定不能" };
 
-const SYNC_CURRENT_HEADERS = ["ID", "商品名", "区分", "種類", "登録番号", "判定", "判定日", "基準の版", "結果ページURL", "最終同期日時"];
+const SYNC_CURRENT_HEADERS = ["ID", "商品名", "区分", "種類", "登録番号", "判定", "状態", "判定日", "基準の版", "結果ページURL", "最終同期日時"];
 const SYNC_HISTORY_HEADERS = ["記録日時", "ID", "商品名", "区分", "判定", "基準の版", "判定日", "変化"];
 const SYNC_CHANGE = { added: "新規", verdict: "判定変更", rejudged: "再判定", ended: "掲載終了" };
 
 // 「現在の判定」の列の位置
-const SYNC_COL = { id: 0, name: 1, category: 2, type: 3, reg: 4, verdict: 5, date: 6, version: 7, url: 8, synced: 9 };
+const SYNC_COL = { id: 0, name: 1, category: 2, type: 3, reg: 4, verdict: 5, state: 6, date: 7, version: 8, url: 9, synced: 10 };
 
 // ── 純粋なロジック（Apps Script の機能を使わない。Node のテストからも実行して確認する） ──
 
@@ -42,6 +43,7 @@ function categoryLabel_(category) {
     case "防除をうたう未登録品":
       return "農薬登録なし";
     case "指定保留資材":
+      return "農薬以外・木酢液など";
     case "農薬以外の資材":
       return "農薬以外（活力剤・肥料など）";
     default:
@@ -74,6 +76,7 @@ function toCurrentRow_(e, nowIso) {
     safeCell_(e.materialType || ""),
     safeCell_(e.registrationNumber || ""),
     SYNC_VERDICT_LABEL[e.verdict] || String(e.verdict),
+    SYNC_ACTIVE,
     jstDate_(e.generatedAt),
     String(e.criteriaVersion || 1),
     SYNC_SITE_URL + "?id=" + encodeURIComponent(e.id),
@@ -103,11 +106,11 @@ function planSync_(index, existing, nowIso) {
     seen[id] = true;
     const e = byId[id];
     if (!e) {
-      if (old[SYNC_COL.verdict] === SYNC_ENDED) {
+      if (old[SYNC_COL.state] === SYNC_ENDED) {
         current.push(old); // すでに掲載終了。変えない
       } else {
         const ended = old.slice();
-        ended[SYNC_COL.verdict] = SYNC_ENDED;
+        ended[SYNC_COL.state] = SYNC_ENDED; // 判定の列は最後の判定のまま残す
         ended[SYNC_COL.synced] = jstDateTime_(nowIso);
         current.push(ended);
         history.push(toHistoryRow_(ended, SYNC_CHANGE.ended, nowIso));
@@ -117,7 +120,7 @@ function planSync_(index, existing, nowIso) {
     const row = toCurrentRow_(e, nowIso);
     current.push(row);
     let change = "";
-    if (old[SYNC_COL.verdict] === SYNC_ENDED) change = SYNC_CHANGE.added; // 掲載が再開された
+    if (old[SYNC_COL.state] === SYNC_ENDED) change = SYNC_CHANGE.added; // 掲載が再開された
     else if (old[SYNC_COL.verdict] !== row[SYNC_COL.verdict]) change = SYNC_CHANGE.verdict;
     else if (old[SYNC_COL.version] !== row[SYNC_COL.version] || old[SYNC_COL.date] !== row[SYNC_COL.date]) change = SYNC_CHANGE.rejudged;
     if (change) history.push(toHistoryRow_(row, change, nowIso));
@@ -157,15 +160,20 @@ function ensureSheet_(ss, name, headers) {
 /** 初回だけ実行: 記録用のスプレッドシートを作り、毎日1回の同期を登録する */
 function setupSheetSync() {
   const props = PropertiesService.getScriptProperties();
-  let ss;
+  let ss = null;
   const id = props.getProperty("SHEET_ID");
   if (id) {
-    ss = SpreadsheetApp.openById(id);
-  } else {
+    try {
+      ss = SpreadsheetApp.openById(id);
+    } catch (err) {
+      // 削除された・開けない場合は、新しく作り直して SHEET_ID を更新する
+      Logger.log("SHEET_ID のスプレッドシートを開けないため、作り直します: " + err);
+    }
+  }
+  if (!ss) {
     ss = SpreadsheetApp.create(SYNC_SHEET_TITLE);
     props.setProperty("SHEET_ID", ss.getId());
-    const first = ss.getSheets()[0];
-    first.setName(SYNC_SHEET_CURRENT);
+    ss.getSheets()[0].setName(SYNC_SHEET_CURRENT);
   }
   ensureSheet_(ss, SYNC_SHEET_CURRENT, SYNC_CURRENT_HEADERS);
   ensureSheet_(ss, SYNC_SHEET_HISTORY, SYNC_HISTORY_HEADERS);

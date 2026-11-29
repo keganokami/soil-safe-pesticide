@@ -21,7 +21,7 @@ ${MATERIAL_CATEGORY_DEFS.map((c) => `- ${c.name}: ${c.desc}`).join("\n")}
 - ${MATERIAL_CATEGORY_NOTE}
 - 区分はラベル・メーカーのうたい文句で決める。迷ったら厳しいほう（防除をうたう未登録品）にする
 - 農林水産省の登録情報が添付されていれば「農薬」。添付が無くても、農薬登録が確認でき登録番号が分かるなら「農薬」とし、登録番号は必ず product.registrationNumber に入れる
-- 人の肌に使う虫よけ・家庭用の殺虫剤など、植物に使わないものは、製品を特定できたとしても判定の対象外（区分には入れず、identified を false にして "判定不能" とする）
+- 人の肌に使う虫よけ・家庭用の殺虫剤など、植物に使わないものは、判定の対象外。製品を特定できなければ identified を false にし、区分は分かる範囲で選ぶ（"判定不能" としてよい）
 
 # 農薬以外の資材の判定（materialAssessment）
 ${MATERIAL_ASSESSMENT_NOTE}代わりに、次の3つの観点で判定する。
@@ -47,7 +47,7 @@ ${MATERIAL_SOLID_CAUTIONS.map((t) => `  - ${t}`).join("\n")}
 # 防除をうたう未登録品・指定保留資材
 - 防除をうたう未登録品は使用NG。reasons の先頭に「${R_CLAIM}」と書く
 - 指定保留資材（木酢液・竹酢液など）: ${PENDING_MATERIAL_NOTE}
-  - 利用者の目的が病害虫対策（または読み取れない場合で病害虫対策と思われる）なら使用NG。reasons の先頭に「${R_PENDING}」と書く
+  - 利用者の目的が病害虫対策なら使用NG（目的が読み取れないときは推測しない）。reasons の先頭に「${R_PENDING}」と書く
   - 土づくりが目的なら農薬以外の資材の基準で判定し、keyCautions の先頭に「${PENDING_SOIL_CAUTION}」を入れる
 - 農薬以外の資材を病害虫対策に使いたいという依頼でも使用NGにはしないが、keyCautions の先頭に「${NON_PESTICIDE_PEST_CAUTION}」を入れる
 

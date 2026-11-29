@@ -85,7 +85,11 @@ test("materialBadgeOf", () => {
   assert.deepEqual(materialBadgeOf("防除をうたう未登録品", ""), { kind: "nonPesticide", label: "農薬登録なし" });
   assert.deepEqual(materialBadgeOf("農薬以外の資材", "", "化学肥料"), { kind: "nonPesticide", label: "農薬以外（活力剤・肥料など）", sub: "化学肥料" });
   assert.deepEqual(materialBadgeOf("農薬以外の資材", "", "その他"), { kind: "nonPesticide", label: "農薬以外（活力剤・肥料など）" });
-  assert.deepEqual(materialBadgeOf("指定保留資材", "", "土壌改良材・用土"), { kind: "nonPesticide", label: "農薬以外（活力剤・肥料など）", sub: "土壌改良材・用土" });
+  // 指定保留資材は「活力剤・肥料など」と出さない
+  assert.deepEqual(materialBadgeOf("指定保留資材", "", "土壌改良材・用土"), { kind: "nonPesticide", label: "農薬以外", sub: "木酢液など" });
+  // 農薬以外では、農薬の「登録第○号」を出さない
+  assert.equal(materialBadgeOf("農薬以外の資材", "12345", "有機肥料").sub, "有機肥料");
+  assert.equal(materialBadgeOf("防除をうたう未登録品", "12345").sub, undefined);
 });
 
 test("資材の区分まわりの住民向け文言に 許可/不可 を出さない", () => {
