@@ -65,3 +65,17 @@ test("ng_word is blocked even when a limit reason is present", () => {
   assert.equal(r.outcome, "blocked");
   assert.ok(!r.body.includes("上限です"));
 });
+
+test("the reply names the product actually judged when it differs from the request", () => {
+  const r = buildIssueReply({ ...base, query: "ベニカ", results: [gen({ query: "ベニカ", id: "22009", name: "ベニカグリーンVスプレー" })] });
+  assert.ok(r.body.includes("「ベニカグリーンVスプレー」（リクエスト「ベニカ」）の判定が完了しました"));
+  const same = buildIssueReply({ ...base, results: [gen({ status: "skipped", name: "ロハピ" })] });
+  assert.ok(same.body.includes("「ロハピ」の判定がすでにあります"));
+});
+
+test("form users are told to re-request via the form, not to open or edit an Issue", () => {
+  const amb = buildIssueReply({ ...base, results: [gen({ status: "ambiguous", candidates: ["ロハピ,24181"] })] });
+  assert.ok(amb.body.includes("フォーム"));
+  const rej = buildIssueReply({ ...base, query: "", rejectKind: "invalid_input", rejectReason: "長すぎます" });
+  assert.ok(!rej.body.includes("新しくIssue"));
+});

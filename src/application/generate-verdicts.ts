@@ -19,6 +19,8 @@ export type RunResult = {
   issue?: number;
   status: "generated" | "skipped" | "ambiguous" | "rejected" | "failed";
   id?: string;
+  /** 判定した製品の正式名（リクエストの語と違うことがある） */
+  name?: string;
   verdict?: VerdictKind;
   message?: string;
   candidates?: string[];
@@ -86,7 +88,7 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
       const prev = forced ? null : await store.read(id).catch(() => null);
       // 期限内かつ現行の判定基準で作られたものは作り直さない（基準を改定したら自動で再判定）
       if (isVerdictFile(prev) && isFreshVerdict(prev, clock.now().getTime(), config.staleDays)) {
-        push({ status: "skipped", id, verdict: prev.verdict.verdict, message: "判定済み" });
+        push({ status: "skipped", id, name: prev.verdict.product.name, verdict: prev.verdict.verdict, message: "判定済み" });
         continue;
       }
 
@@ -140,7 +142,7 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
       };
       await store.write(id, out);
       log.report(`- ✅ ${e.query} (${id}): ${verdict.verdict}`);
-      push({ status: "generated", id, verdict: verdict.verdict });
+      push({ status: "generated", id, name: verdict.product.name, verdict: verdict.verdict });
       generated++;
     } catch (err) {
       log.report(`- ❌ ${e.query} (${id}): ${errMessage(err)}`);
