@@ -4,7 +4,7 @@ import { classifyMaterial, resolveIntent } from "../../src/domain/criteria/mater
 import { decideVerdict, ensureMaterialCautions, materialRuleOutcome, ruleOutcome } from "../../src/domain/criteria/policy";
 import {
   MATERIAL_DILUTION_CAUTIONS, MATERIAL_SOLID_CAUTIONS, NON_PESTICIDE_PEST_CAUTION, NON_PESTICIDE_RULES, PENDING_MATERIAL_NOTE, PENDING_SOIL_CAUTION,
-  MATERIAL_CATEGORY_DEFS, MATERIAL_TYPE_DEFS, R_CLAIM, R_PENDING,
+  LIME_CAUTION, MATERIAL_CATEGORY_DEFS, MATERIAL_CLAIM_UNKNOWN_REASON, MATERIAL_TYPE_DEFS, MATERIAL_UNDISCLOSED_REASON, R_CASTOR, R_CLAIM, R_PENDING,
 } from "../../src/domain/criteria/text";
 import type { MaterialCategory, Verdict } from "../../src/domain/verdict";
 import { clone, loadFixture, setCategory, setCautions, setKind, setMaterial } from "../helpers";
@@ -70,34 +70,35 @@ test("materialRuleOutcome の表", () => {
   const m = (o: Parameters<typeof setMaterial>[1]) => materialRuleOutcome(setMaterial(v, o));
   assert.deepEqual([m({ poisonous: "毒物・劇物に該当" }).rule, m({ poisonous: "毒物・劇物に該当" }).verdict], ["categorical-ng", "不可"]);
   assert.equal(m({ aquaticNotice: "強い注意あり" }).verdict, "不可");
-  assert.equal(m({ disclosure: "非公表" }).verdict, "判定不能");
-  assert.equal(m({ disclosure: "非公表", poisonous: "毒物・劇物に該当" }).verdict, "不可"); // 毒物は判定不能に優先
-  assert.equal(materialRuleOutcome({ ...v, materialAssessment: undefined }).verdict, "判定不能");
+  // 第8版: 成分が非公表・材料の評価なしは、有毒でないことを確かめられないため使用NG
+  assert.deepEqual([m({ disclosure: "非公表" }).rule, m({ disclosure: "非公表" }).verdict, m({ disclosure: "非公表" }).reason], ["categorical-ng", "不可", MATERIAL_UNDISCLOSED_REASON]);
+  assert.equal(materialRuleOutcome({ ...v, materialAssessment: undefined }).verdict, "不可");
   const ok = { origin: "植物・食品由来", dilution: "そのまま使う", poisonous: "該当しない" } as const;
   assert.equal(m(ok).verdict, "許可");
   assert.equal(m({ ...ok, origin: "肥料の登録・届出あり" }).verdict, "許可");
-  assert.equal(m({ ...ok, origin: "その他・不明" }).verdict, "条件付き許可");
-  assert.equal(m({ ...ok, poisonous: "不明" }).verdict, "条件付き許可");
+  // 第8版: 由来・毒性が不明でも、有毒と分かっていなければ使用OK（上限を撤廃）
+  assert.equal(m({ ...ok, origin: "その他・不明" }).verdict, "許可");
+  assert.equal(m({ ...ok, poisonous: "不明" }).verdict, "許可");
+  // 防除をうたっていないか確かめられないものは、農薬登録の無い防除資材のおそれがあるため使用NG
+  assert.deepEqual([m({ ...ok, controlClaim: "不明" }).verdict, m({ ...ok, controlClaim: "不明" }).reason], ["不可", MATERIAL_CLAIM_UNKNOWN_REASON]);
   assert.equal(m({ ...ok, disclosure: "主な成分のみ公表" }).verdict, "許可");
-  // 粒・固形・粉は最高でも条件付きOK
-  for (const origin of ["植物・食品由来", "肥料の登録・届出あり"] as const) {
-    const r = m({ origin, dilution: "粒・固形・粉", poisonous: "該当しない" });
-    assert.equal(r.verdict, "条件付き許可");
-    assert.ok(r.reason?.includes("土に混ぜ込む"));
+  // 粒・固形・粉、薄めて使う、不明も使用OK（使い方は「必ず守ること」で示す）
+  for (const origin of ["植物・食品由来", "肥料の登録・届出あり", "その他・不明"] as const) {
+    assert.equal(m({ origin, dilution: "粒・固形・粉", poisonous: "該当しない" }).verdict, "許可");
   }
-  assert.equal(m({ dilution: "薄めて使う" }).verdict, "条件付き許可");
-  assert.equal(m({ dilution: "不明" }).verdict, "条件付き許可");
+  assert.equal(m({ dilution: "薄めて使う" }).verdict, "許可");
+  assert.equal(m({ dilution: "不明" }).verdict, "許可");
 });
 
 test("フィクスチャの区分とルール", () => {
   const want: Record<string, [string, string]> = {
-    "01": ["農薬以外の資材", "条件付き許可"],
+    "01": ["農薬以外の資材", "許可"],
     "02": ["農薬以外の資材", "許可"],
-    "03": ["農薬以外の資材", "条件付き許可"],
+    "03": ["農薬以外の資材", "許可"],
     "04": ["防除をうたう未登録品", "不可"],
-    "05": ["指定保留資材", "条件付き許可"],
-    "06": ["農薬以外の資材", "判定不能"],
-    "07": ["農薬以外の資材", "条件付き許可"],
+    "05": ["指定保留資材", "許可"],
+    "06": ["農薬以外の資材", "不可"],
+    "07": ["農薬以外の資材", "許可"],
   };
   for (const n of ALL) {
     const v = fx(n);
@@ -107,10 +108,10 @@ test("フィクスチャの区分とルール", () => {
   }
 });
 
-test("decideVerdict: 活力液はAIが使用OKでも条件付きOKに下がり、希釈の注意が2つ入る", () => {
+test("decideVerdict: 活力液は使用OKのまま（上げも下げもしない）で、希釈の注意が2つ入る", () => {
   const d = decideVerdict(null, setCautions(setKind(fx("01"), "許可"), ["ラベルの量を守る"]));
-  assert.equal(d.verdict.verdict, "条件付き許可");
-  assert.equal(d.override?.rule, "conditional");
+  assert.equal(d.verdict.verdict, "許可");
+  assert.equal(d.override, null);
   const c = d.verdict.keyCautions ?? [];
   assert.ok(c.some((t) => /トレ[イー]/.test(t)) && c.some((t) => /富栄養/.test(t)));
   assert.ok(c.length <= 6);
@@ -142,33 +143,35 @@ test("decideVerdict: 木酢液は目的で結果が変わる", () => {
   assert.equal(pest.verdict.verdict, "不可");
   assert.equal(pest.override?.reason, R_PENDING);
   const soil = decideVerdict(null, base, { crops: "プランターの土づくり" });
-  assert.equal(soil.verdict.verdict, "条件付き許可");
+  assert.equal(soil.verdict.verdict, "許可");
   assert.equal(soil.verdict.keyCautions?.[0], PENDING_SOIL_CAUTION);
   const none = decideVerdict(null, base);
-  assert.equal(none.verdict.verdict, "条件付き許可");
+  assert.equal(none.verdict.verdict, "許可");
   assert.equal(none.verdict.keyCautions?.[0], PENDING_SOIL_CAUTION);
   // AIが病害虫対策と読み取ったときも使用NG
   assert.equal(decideVerdict(null, setCategory(base, undefined, "病害虫対策")).verdict.verdict, "不可");
 });
 
-test("decideVerdict: 成分非公表の活力剤は判定不能。AIが使用OKでも下げる", () => {
-  assert.equal(decideVerdict(null, fx("06")).verdict.verdict, "判定不能");
+test("decideVerdict: 成分非公表の活力剤は使用NG。AIが使用OK・判定不能でも直す", () => {
+  assert.equal(decideVerdict(null, fx("06")).verdict.verdict, "不可");
   const d = decideVerdict(null, setKind(fx("06"), "許可"));
-  assert.equal(d.verdict.verdict, "判定不能");
-  assert.equal(d.override?.rule, "undeterminable");
+  assert.equal(d.verdict.verdict, "不可");
+  assert.equal(d.override?.rule, "categorical-ng");
+  assert.equal(decideVerdict(null, setKind(fx("06"), "判定不能")).verdict.verdict, "不可");
 });
 
-test("decideVerdict: 粒状の肥料は最高でも条件付きOK、固形の注意が入る", () => {
+test("decideVerdict: 粒状の肥料は使用OK、固形の注意が必ず入る", () => {
   const d = decideVerdict(null, setCautions(setKind(fx("07"), "許可"), ["規定の量を守る"]));
-  assert.equal(d.verdict.verdict, "条件付き許可");
+  assert.equal(d.verdict.verdict, "許可");
+  assert.equal(d.override, null);
   const c = d.verdict.keyCautions ?? [];
   for (const t of MATERIAL_SOLID_CAUTIONS) assert.ok(c.includes(t), t);
   assert.ok(!c.some((t) => /トレ[イー]/.test(t)), "液体の希釈の注意は薄めて使うときだけ");
 });
 
 test("decideVerdict: 活力剤などを病害虫対策に使いたいリクエストは使用NGにしないが、先頭に注意を入れる", () => {
-  const d = decideVerdict(null, fx("01"), { crops: "ミニトマトのアブラムシ" });
-  assert.equal(d.verdict.verdict, "条件付き許可");
+  const d = decideVerdict(null, setKind(fx("01"), "許可"), { crops: "ミニトマトのアブラムシ" });
+  assert.equal(d.verdict.verdict, "許可");
   assert.equal(d.verdict.keyCautions?.[0], NON_PESTICIDE_PEST_CAUTION);
 });
 
@@ -203,10 +206,10 @@ test("ensureMaterialCautions: 6件を超えない。必須の観点は必ず残�
   assert.deepEqual(ensureMaterialCautions(setKind(fx("01"), "不可")).keyCautions, fx("01").keyCautions);
 });
 
-test("第7版の新しい住民向け文言に 許可/不可 を出さない", () => {
+test("第7・8版の新しい住民向け文言に 許可/不可 を出さない", () => {
   const texts = [
     R_CLAIM, R_PENDING, PENDING_MATERIAL_NOTE, PENDING_SOIL_CAUTION, NON_PESTICIDE_PEST_CAUTION, MATERIAL_DILUTION_CAUTIONS, MATERIAL_SOLID_CAUTIONS,
-    MATERIAL_CATEGORY_DEFS, MATERIAL_TYPE_DEFS, NON_PESTICIDE_RULES.map((r) => r.when),
+    R_CASTOR, LIME_CAUTION, MATERIAL_CLAIM_UNKNOWN_REASON, MATERIAL_UNDISCLOSED_REASON, MATERIAL_CATEGORY_DEFS, MATERIAL_TYPE_DEFS, NON_PESTICIDE_RULES.map((r) => r.when),
   ];
   assert.equal(/(?<!使用)許可|不可(?![欠能])/.exec(JSON.stringify(texts)), null);
   // ルールの結果の理由文も
@@ -223,4 +226,70 @@ test("農薬側は第6版と同じ: 登録情報のある製品の区分は農�
   assert.equal(d.verdict.verdict, "条件付き許可");
   const f2 = loadFixture("21501");
   assert.equal(decideVerdict(f2.detail, f2.verdict).verdict.verdict, "不可");
+});
+
+// ── 第8版: 実在し有毒でなければ使用OK、使い方を明示 ──
+
+const withName = (v: Verdict, name: string, ingredients?: string[]): Verdict => {
+  const c = clone(v);
+  c.product.name = name;
+  if (ingredients) c.product.activeIngredients = ingredients;
+  return c;
+};
+
+test("第8版: ひまし油かす（トウゴマ）を含むものは使用NG。AIが使用OKでも直す", () => {
+  const cases = [
+    withName(fx("07"), "ひまし油かす入り有機肥料"),
+    withName(fx("07"), "有機肥料", ["トウゴマ油かす"]),
+    withName(fx("07"), "有機肥料", ["castor meal"]),
+    (() => { const c = clone(fx("07")); c.materialAssessment!.detail = "原料に蓖麻粕を含む"; return c; })(),
+    (() => { const c = clone(fx("07")); c.product.pesticideType = "ヒマシ油"; return c; })(),
+  ];
+  for (const v of cases) {
+    const o = materialRuleOutcome(v);
+    assert.deepEqual([o.rule, o.verdict, o.reason], ["categorical-ng", "不可", R_CASTOR]);
+    const d = decideVerdict(null, setKind(v, "許可"));
+    assert.equal(d.verdict.verdict, "不可");
+    assert.equal(d.override?.reason, R_CASTOR);
+  }
+  // 成分が非公表でも、ひまし油かすなら理由はひまし油かす
+  assert.equal(materialRuleOutcome(setMaterial(withName(fx("07"), "ひまし油かす"), { disclosure: "非公表" })).reason, R_CASTOR);
+});
+
+test("第8版: 消石灰は使用OKで、保護メガネの注意が必ず入る（6件上限でも残る）", () => {
+  for (const [name, ing] of [["消石灰", undefined], ["苦土入り石灰肥料", ["水酸化カルシウム"]], ["生石灰", undefined]] as const) {
+    const v = setCautions(setKind(withName(fx("07"), name, ing ? [...ing] : undefined), "許可"), ["a", "b", "c", "d", "e", "f"]);
+    const d = decideVerdict(null, v);
+    assert.equal(d.verdict.verdict, "許可", name);
+    const c = d.verdict.keyCautions ?? [];
+    assert.ok(c.includes(LIME_CAUTION), name);
+    assert.ok(c.some((t) => /混ぜ込|地表.*残さない/.test(t)), "粒・固形の注意も残る");
+    assert.ok(c.length <= 6);
+  }
+  // 液体（薄めて使う）でも入る。AIが既に保護メガネを書いていれば重ねて足さない
+  const liquid = decideVerdict(null, setKind(withName(fx("01"), "水酸化カルシウム液"), "許可")).verdict.keyCautions ?? [];
+  assert.ok(liquid.includes(LIME_CAUTION) && liquid.some((t) => /トレ[イー]/.test(t)) && liquid.length <= 6);
+  const had = decideVerdict(null, setCautions(setKind(withName(fx("07"), "消石灰"), "許可"), ["ゴーグルを着ける"])).verdict.keyCautions ?? [];
+  assert.ok(!had.includes(LIME_CAUTION));
+  // 苦土石灰・かき殻石灰・有機石灰は対象外
+  for (const name of ["苦土石灰", "かき殻石灰", "有機石灰"]) {
+    const c = decideVerdict(null, setKind(withName(fx("07"), name), "許可")).verdict.keyCautions ?? [];
+    assert.ok(!c.includes(LIME_CAUTION), name);
+  }
+});
+
+test("第8版: 薄めて使う・粒固形は使用OKで、必須の注意が入る。非公表・防除不明は使用NG", () => {
+  const liq = decideVerdict(null, setKind(setMaterial(fx("01"), { dilution: "薄めて使う", origin: "その他・不明" }), "許可"));
+  assert.equal(liq.verdict.verdict, "許可");
+  for (const t of MATERIAL_DILUTION_CAUTIONS) assert.ok((liq.verdict.keyCautions ?? []).includes(t));
+  const solid = decideVerdict(null, setCautions(setKind(setMaterial(fx("07"), { dilution: "粒・固形・粉" }), "許可"), ["規定の量を守る"]));
+  assert.equal(solid.verdict.verdict, "許可");
+  for (const t of MATERIAL_SOLID_CAUTIONS) assert.ok((solid.verdict.keyCautions ?? []).includes(t));
+  assert.ok(MATERIAL_SOLID_CAUTIONS[0].includes("犬や猫が掘り返して食べる"));
+  assert.equal(decideVerdict(null, setKind(setMaterial(fx("01"), { disclosure: "非公表" }), "許可")).verdict.verdict, "不可");
+  const unk = decideVerdict(null, setKind(setMaterial(fx("01"), { controlClaim: "不明" }), "許可"));
+  assert.equal(unk.verdict.verdict, "不可");
+  assert.equal(unk.override?.reason, MATERIAL_CLAIM_UNKNOWN_REASON);
+  // AIが条件付きOKなら、使用OKに上げない
+  assert.equal(decideVerdict(null, setKind(fx("07"), "条件付き許可")).verdict.verdict, "条件付き許可");
 });

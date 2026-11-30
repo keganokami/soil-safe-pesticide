@@ -12,6 +12,7 @@ import {
   MATERIAL_CATEGORY_DEFS,
   MATERIAL_CATEGORY_NOTE,
   MATERIAL_DILUTION_CAUTIONS,
+  LIME_CAUTION,
   MATERIAL_SOLID_CAUTIONS,
   MATERIAL_TYPE_DEFS,
   NON_PESTICIDE_BASES,
@@ -192,7 +193,7 @@ function NonPesticidePanel() {
     <>
       <p className="rounded-2xl border border-material-strong/30 bg-material-soft p-4 text-sm leading-relaxed text-material-strong">
         <strong className="block">{EXPERT_REVIEW_NOTE}</strong>
-        農薬ではない資材（活力剤・液体肥料・土壌改良材など、防除をうたわないもの）の基準です。川や土への毒性データの代わりに、成分の公開状況と使い方で判定します。
+        農薬ではない資材（活力剤・液体肥料・土壌改良材など、防除をうたわないもの）の基準です。川や土への毒性データの代わりに、「実在し、有毒でなければ使用OK」を基本に、使い方を「必ず守ること」で示します。
       </p>
 
       <section aria-labelledby="np-target">
@@ -204,7 +205,7 @@ function NonPesticidePanel() {
 
       <section aria-labelledby="np-types">
         <h2 id="np-types" className="text-lg font-bold">資材の種類</h2>
-        <p className="mt-1 text-sm text-muted">種類は記録のための分類で、今のところ判定の違いはありません。</p>
+        <p className="mt-1 text-sm text-muted">種類は記録のための分類で、化学肥料と有機肥料のどちらも、規定量なら同じ扱いです。</p>
         <dl className="mt-3 space-y-2">
           {MATERIAL_TYPE_DEFS.map((t) => (
             <div key={t.name} className="rounded-2xl border border-line bg-white p-4 text-sm leading-relaxed">
@@ -216,7 +217,7 @@ function NonPesticidePanel() {
       </section>
 
       <section aria-labelledby="np-bases">
-        <h2 id="np-bases" className="text-lg font-bold">判定の根拠にする3つの観点</h2>
+        <h2 id="np-bases" className="text-lg font-bold">判定の根拠にする観点</h2>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed">
           {NON_PESTICIDE_BASES.map((t) => (
             <li key={t}>{t}</li>
@@ -272,6 +273,10 @@ function NonPesticidePanel() {
           {MATERIAL_SOLID_CAUTIONS.map((t) => (
             <li key={t}>{t}</li>
           ))}
+        </ul>
+        <p className="mt-3 text-sm font-bold">消石灰・生石灰を含む製品</p>
+        <ul className="mt-1 list-disc space-y-1 pl-5 text-sm leading-relaxed">
+          <li>{LIME_CAUTION}</li>
         </ul>
       </section>
     </>

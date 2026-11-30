@@ -1,6 +1,6 @@
 import {
   AXES, CONTACT_AGENT_GUIDE, DILUTION_CAUTIONS, GOAL, MATERIAL_ASSESSMENT_NOTE, MATERIAL_CATEGORY_DEFS, MATERIAL_CATEGORY_NOTE,
-  MATERIAL_DILUTION_CAUTIONS, MATERIAL_SOLID_CAUTIONS, MATERIAL_TYPE_DEFS, NON_PESTICIDE_BASES, NON_PESTICIDE_PEST_CAUTION, NON_PESTICIDE_RULES,
+  LIME_CAUTION, MATERIAL_DILUTION_CAUTIONS, MATERIAL_SOLID_CAUTIONS, MATERIAL_TYPE_DEFS, NON_PESTICIDE_BASES, NON_PESTICIDE_PEST_CAUTION, NON_PESTICIDE_RULES,
   PENDING_MATERIAL_NOTE, PENDING_SOIL_CAUTION, PESTICIDE_KINDS, PESTICIDE_KINDS_NOTE, PREREQUISITES, R_CLAIM, R_PENDING, READY_TO_USE_CAUTIONS,
   READY_TO_USE_DEF, REQUIRED_CAUTIONS, SCENE, SOURCE_RULES, VERDICT_RULES,
 } from "../../domain/criteria/text";
@@ -42,7 +42,11 @@ ${NON_PESTICIDE_RULES.map((r, i) => `${i + 1}. "${r.verdict}":\n${r.when.map((t)
 ${MATERIAL_DILUTION_CAUTIONS.map((t) => `  - ${t}`).join("\n")}
 - 粒・固形・粉なら次の観点を入れる。
 ${MATERIAL_SOLID_CAUTIONS.map((t) => `  - ${t}`).join("\n")}
-- 専門家に確認中の案の基準である。判定の理由には「農薬ではないため、成分の公開状況と使い方で判定した」ことを書く
+- 消石灰・生石灰（水酸化カルシウム・酸化カルシウム）を含むなら、次の観点を入れる（苦土石灰・有機石灰・かき殻石灰は対象外）。
+  - ${LIME_CAUTION}
+- 方針: 農薬以外の資材は「実在し、有毒でなければ使用OK」。使用OKにするときも、使い方（薄め方・撒き方・保護具など）を keyCautions に具体的に書く。AI が毒性の懸念を見つけたら、使用NGの項目（poisonous・aquaticNotice）に反映する
+- activeIngredients には、ひまし油かす（トウゴマ）・消石灰・生石灰を含むかどうかが分かるように、成分を省略せず書く（ひまし油かすを含む資材は使用NGになる）
+- 判定の理由には「農薬ではないため、成分の公開状況と使い方で判定した」ことを書く
 
 # 防除をうたう未登録品・指定保留資材
 - 防除をうたう未登録品は使用NG。reasons の先頭に「${R_CLAIM}」と書く

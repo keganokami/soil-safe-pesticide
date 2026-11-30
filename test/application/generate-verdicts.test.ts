@@ -249,10 +249,10 @@ const runMat = async (verdict: unknown, name: string, crops?: string) => {
   return { r, files, calls, log };
 };
 
-test("農薬以外の活力剤: 対象判定ゲート → 判定 → 条件付きOKで公開、区分が記録される", async () => {
+test("農薬以外の活力剤: 対象判定ゲート → 判定 → 使用OKで公開、区分が記録される", async () => {
   const { r, files, calls } = await runMat(setKind(mat("01"), "許可"), "みどりの活力液");
   assert.equal(r.results[0].status, "generated");
-  assert.equal(r.results[0].verdict, "条件付き許可");
+  assert.equal(r.results[0].verdict, "許可");
   assert.equal(r.results[0].category, "農薬以外の資材");
   assert.deepEqual(calls.map((c) => c.kind), ["gate", "verdict"]);
   const f = files.get(r.results[0].id!) as { verdict: { product: { materialCategory: string }; keyCautions: string[] }; criteriaVersion: number };
@@ -277,10 +277,10 @@ test("虫よけをうたう未登録品は、AIが農薬以外と申告しても
   assert.equal(r.results[0].category, "防除をうたう未登録品");
 });
 
-test("成分非公表の活力剤: 製品を特定できていれば判定不能のまま公開、できていなければ弾く", async () => {
+test("成分非公表の活力剤: 製品を特定できていれば使用NGとして公開、できていなければ弾く", async () => {
   const ok = await runMat(mat("06"), "ひみつの活力水");
   assert.equal(ok.r.results[0].status, "generated");
-  assert.equal(ok.r.results[0].verdict, "判定不能");
+  assert.equal(ok.r.results[0].verdict, "不可");
   assert.equal(ok.files.size, 1);
   const v = clone(mat("06"));
   v.product.identified = false;
