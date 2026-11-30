@@ -259,9 +259,9 @@ npx -y @google/clasp@3 open-script    # エディタを開く
 
 指定保留資材の国の扱いは、最新の公式情報で確認する（`docs/CRITERIA.md` の「指定保留資材の国の扱い」と `docs/EXPERT_QUESTIONS.md` の9）。変更があれば `src/domain/criteria/text.ts`（`R_PENDING`・`PENDING_MATERIAL_NOTE`）を直し、版を上げる。
 
-### 10-4. 専門家への確認
+### 10-4. 基準の根拠と、必要に応じた専門家への確認
 
-農薬以外の基準は専門家に確認する前の案です。確認した結果は `docs/EXPERT_QUESTIONS.md` の「状態」に書き、基準を変えるときは版を上げます。
+農薬以外の基準は、公的機関の資料などをもとに決めた基準です（根拠は `docs/EXPERT_QUESTIONS.md`）。必要に応じて専門家にも確認し、結果は「状態」に書きます。基準を変えるときは版を上げます。
 
 ---
 
