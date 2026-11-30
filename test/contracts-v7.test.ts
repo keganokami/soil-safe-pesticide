@@ -77,19 +77,19 @@ test("README・設計書はサイト名を使い、旧名は残っていない�
   assert.ok(ops[0].includes("旧名のまま"));
 });
 
-test("docs/EXPERT_QUESTIONS.md: 9項目が番号・論点・今の扱い・確認したいこと・状態を持つ", () => {
+test("docs/EXPERT_QUESTIONS.md: 11項目が番号・論点・今の扱い・確認したいこと・状態を持つ", () => {
   const t = read("docs/EXPERT_QUESTIONS.md");
   const blocks = t.split(/\n## /).slice(1);
-  assert.equal(blocks.length, 9);
+  assert.equal(blocks.length, 11);
   blocks.forEach((b, i) => {
     assert.ok(b.startsWith(`${i + 1}. `), `項目${i + 1}の番号`);
-    for (const k of ["**論点**", "**今の扱い", "**確認したいこと**", "**状態**: 未確認"]) assert.ok(b.includes(k), `${i + 1}: ${k}`);
+    for (const k of ["**論点**", "**今の扱い", "**確認したいこと**", "**根拠**", "**状態**"]) assert.ok(b.includes(k), `${i + 1}: ${k}`);
   });
 });
 
-test("判定基準ページに「専門家に確認中の案です」と書く", () => {
+test("判定基準ページに「公的機関の資料などをもとに決めた基準です」と書く", () => {
   const page = read("src/app/criteria/page.tsx");
   assert.ok(page.includes("EXPERT_REVIEW_NOTE"));
-  assert.ok(read("src/domain/criteria/text.ts").includes("専門家に確認中の案です（確認事項: docs/EXPERT_QUESTIONS.md）"));
-  assert.ok(read("docs/CRITERIA.md").includes("専門家に確認"));
+  assert.ok(read("src/domain/criteria/text.ts").includes("公的機関の資料などをもとに決めた基準です（根拠: docs/EXPERT_QUESTIONS.md）"));
+  assert.ok(read("docs/CRITERIA.md").includes("公的機関の資料などをもとに決めた基準"));
 });

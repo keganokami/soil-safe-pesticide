@@ -188,13 +188,13 @@ test("6: 区分が分からないものの理由は R_CLAIM ではなく「区�
 });
 
 // ── 7. 防除をうたっていないかが不明 ──
-test("7: controlClaim が不明なら、農薬以外の資材でも最高で条件付きOK", () => {
+test("7: controlClaim が不明なら、農薬以外の資材は使用NG（第8版）", () => {
   const r = materialRuleOutcome(setMaterial(mat("02"), { controlClaim: "不明" }));
-  assert.equal(r.verdict, "条件付き許可");
-  assert.equal(r.reason, "防除をうたっていないことを確認できないため、条件付きOKとしています");
+  assert.equal(r.verdict, "不可");
+  assert.equal(r.reason, "防除の効果をうたっていないことを確かめられないため（農薬登録の無い防除資材のおそれ）");
   assert.equal(materialRuleOutcome(mat("02")).verdict, "許可");
   const d = decideVerdict(null, setKind(setMaterial(mat("02"), { controlClaim: "不明" }), "許可"));
-  assert.equal(d.verdict.verdict, "条件付き許可");
+  assert.equal(d.verdict.verdict, "不可");
 });
 
 // ── 8. プロンプト ──

@@ -5,8 +5,8 @@ import { NON_SPRAY_FORMULATION_RE, formulationOf, isDilutedProduct, isReadyToUse
 import { EMPTY_USAGE, REQUIRED_AXIS_KEYS, isUsable, type Verdict, type VerdictKind } from "../verdict";
 import { classifyMaterial, SPECIFIC_MATERIAL_RE } from "./material";
 import {
-  DILUTION_CAUTIONS, MATERIAL_DILUTION_CAUTIONS, MATERIAL_DILUTION_REASON, MATERIAL_SOLID_CAUTIONS, MATERIAL_SOLID_REASON,
-  MATERIAL_CLAIM_UNKNOWN_REASON, MATERIAL_UNKNOWN_REASON, NON_PESTICIDE_PEST_CAUTION, PENDING_SOIL_CAUTION, R_CLAIM, R_PENDING, R_UNCLASSIFIED, R_UNREGISTERED_CLAIMED, type RuleId,
+  DILUTION_CAUTIONS, LIME_CAUTION, MATERIAL_DILUTION_CAUTIONS, MATERIAL_SOLID_CAUTIONS,
+  MATERIAL_CLAIM_UNKNOWN_REASON, MATERIAL_UNDISCLOSED_REASON, NON_PESTICIDE_PEST_CAUTION, PENDING_SOIL_CAUTION, R_CLAIM, R_CASTOR, R_PENDING, R_UNCLASSIFIED, R_UNREGISTERED_CLAIMED, type RuleId,
 } from "./text";
 
 export type RuleOutcome = { rule: RuleId; verdict: VerdictKind; reason: string | null };
@@ -104,21 +104,29 @@ export function pesticideRuleOutcome(detail: PesticideDetail | null, v: Verdict)
 
 const ng = (reason: string): RuleOutcome => ({ rule: "categorical-ng", verdict: "不可", reason });
 
-/** 農薬以外の資材の簡易基準（川・土の3軸は使わない。成分の公開状況・防除をうたっていないか・薄め方とこぼれの注意で決める） */
+/** ひまし油かす（トウゴマ）。油そのものも安全側で区別しない */
+export const CASTOR_RE = /ひまし|ヒマシ|蓖麻|トウゴマ|唐胡麻|castor/i;
+/** 消石灰・生石灰（目に入ると失明のおそれ）。苦土石灰・有機石灰・かき殻石灰など刺激の弱いものは含めない */
+export const SLAKED_LIME_RE = /消石灰|生石灰|水酸化カルシウム|酸化カルシウム/;
+
+const containsCastor = (v: Verdict): boolean =>
+  CASTOR_RE.test([v.product.name, ...v.product.activeIngredients, v.product.pesticideType, v.materialAssessment?.detail].filter(Boolean).join(" "));
+const containsSlakedLime = (v: Verdict): boolean =>
+  SLAKED_LIME_RE.test([v.product.name, ...v.product.activeIngredients, v.product.pesticideType, v.materialAssessment?.detail].filter(Boolean).join(" "));
+
+/**
+ * 農薬以外の資材の簡易基準。実在して有毒でなければ使用OK、使い方は「必ず守ること」で示す。
+ * 使用NG（毒物・劇物／水生生物への強い注意／ひまし油かす／成分非公表／防除をうたっていないか不明）→ 使用OK
+ */
 export function materialRuleOutcome(v: Verdict): RuleOutcome {
   const m = v.materialAssessment;
   if (m?.poisonous === "毒物・劇物に該当") return ng("毒物・劇物に当たる成分を含むため。住民が通る共用スペースでは使いません");
   if (m?.aquaticNotice === "強い注意あり") return ng("ラベルに水生生物への強い注意書きがあるため。雨水が直接川へ流れる場所では使いません");
-  if (!m || m.disclosure === "非公表") return { rule: "undeterminable", verdict: "判定不能", reason: "成分がまったく公表されていないため" };
-  const known = m.origin === "植物・食品由来" || m.origin === "肥料の登録・届出あり";
-  if (known && m.dilution === "そのまま使う" && m.poisonous === "該当しない" && m.controlClaim === "うたっていない")
-    return { rule: "permit", verdict: "許可", reason: null };
-  const cond = (reason: string): RuleOutcome => ({ rule: "conditional", verdict: "条件付き許可", reason });
-  // 防除をうたっていないことを確認できないときは、使用OKにしない
-  if (m.controlClaim === "不明") return cond(MATERIAL_CLAIM_UNKNOWN_REASON);
-  if (m.dilution === "粒・固形・粉") return cond(MATERIAL_SOLID_REASON);
-  if (m.dilution === "薄めて使う") return cond(MATERIAL_DILUTION_REASON);
-  return cond(MATERIAL_UNKNOWN_REASON);
+  if (containsCastor(v)) return ng(R_CASTOR);
+  if (!m || m.disclosure === "非公表") return ng(MATERIAL_UNDISCLOSED_REASON);
+  // 防除をうたっていないことを確認できないときは、農薬登録の無い防除資材のおそれがあるため使用NG
+  if (m.controlClaim === "不明") return ng(MATERIAL_CLAIM_UNKNOWN_REASON);
+  return { rule: "permit", verdict: "許可", reason: null };
 }
 
 /** 区分ごとにルールを振り分ける。crops は利用者の補足（使いたい作物・困っている虫や病気） */
@@ -155,13 +163,16 @@ const PEST_CAUTION_RE = /病害虫対策には使わない/;
 type CautionNeed = { ok: (c: string) => boolean; text: string };
 const lacksAll = (list: string[], n: CautionNeed) => !list.some(n.ok);
 
-/** 使用OK・条件付きOKの農薬以外の資材で、必ず入れる観点（既にあるかは観点ごとに確かめ、無い観点は決まった文言を足す） */
-function materialNeeds(dilution: string | undefined): CautionNeed[] {
+/** 使用OK・条件付きOKの農薬以外の資材で、必ず入れる観点（薄め方・粒固形・消石灰の保護具）（既にあるかは観点ごとに確かめ、無い観点は決まった文言を足す） */
+function materialNeeds(v: Verdict): CautionNeed[] {
+  const dilution = v.materialAssessment?.dilution;
+  const lime: CautionNeed[] = containsSlakedLime(v) ? [{ ok: (c) => /保護メガネ|ゴーグル/.test(c), text: LIME_CAUTION }] : [];
   if (dilution === "薄めて使う") {
     return [
       { ok: (c) => /トレ[イー]/.test(c), text: MATERIAL_DILUTION_CAUTIONS[0] },
       { ok: (c) => /濃くしない/.test(c), text: MATERIAL_DILUTION_CAUTIONS[1] },
       { ok: (c) => /(側溝|雨水桝).*流さない|流さない.*(側溝|雨水桝)/.test(c), text: MATERIAL_DILUTION_CAUTIONS[1] },
+      ...lime,
     ];
   }
   if (dilution === "粒・固形・粉") {
@@ -169,9 +180,10 @@ function materialNeeds(dilution: string | undefined): CautionNeed[] {
       { ok: (c) => /混ぜ込|地表.*残さない/.test(c), text: MATERIAL_SOLID_CAUTIONS[0] },
       { ok: (c) => /大雨|雨の(直)?前|雨が降る前|降雨の前/.test(c), text: MATERIAL_SOLID_CAUTIONS[1] },
       { ok: (c) => /側溝|雨水桝/.test(c), text: MATERIAL_SOLID_CAUTIONS[1] },
+      ...lime,
     ];
   }
-  return [];
+  return lime;
 }
 
 /**
@@ -189,7 +201,7 @@ export function ensureMaterialCautions(v: Verdict): Verdict {
       : category === "農薬以外の資材" && v.product.useIntent === "病害虫対策"
         ? NON_PESTICIDE_PEST_CAUTION
         : null;
-  const needs = materialNeeds(v.materialAssessment?.dilution);
+  const needs = materialNeeds(v);
   if (!frontText && needs.length === 0) return v;
 
   const missingTexts = (list: string[]) => [...new Set(needs.filter((n) => lacksAll(list, n)).map((n) => n.text))];

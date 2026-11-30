@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AI_ORIGINAL_PREFIX, decideVerdict, ruleOutcome, syncLabelLevel } from "../../src/domain/criteria/policy";
-import { DILUTION_CAUTIONS } from "../../src/domain/criteria/text";
+import { DILUTION_CAUTIONS, MATERIAL_UNDISCLOSED_REASON, R_PENDING } from "../../src/domain/criteria/text";
 import { EMPTY_USAGE, type AgentKind, type Verdict } from "../../src/domain/verdict";
 import { clone, loadFixture, makeDetail, setAgentKind, setCautions, setKind, setLabelWarning, setLevel } from "../helpers";
 
@@ -228,7 +228,9 @@ test("specific materials are recognised by ingredient/type only, not by product 
   assert.notEqual(ruleOutcome(null, mk("なにか", "天敵", [])).rule, "categorical-ng");
   // 木酢液は特定防除資材ではない（「酢酸を含む」と書かれても除外しない）。第7版では、病害虫の目的が無ければ使用NGにはならない
   const moku = mk("木酢液", "雑貨", ["酢酸を含む"]);
-  assert.notEqual(ruleOutcome(null, moku).rule, "categorical-ng");
-  assert.equal(ruleOutcome(null, moku, "ミニトマトのアブラムシ").rule, "categorical-ng");
-  assert.equal(ruleOutcome(null, moku, "プランターの土づくり").verdict, "判定不能"); // 評価項目が無いので判定不能（安全側）
+  assert.notEqual(ruleOutcome(null, moku).reason, R_PENDING);
+  assert.equal(ruleOutcome(null, moku, "ミニトマトのアブラムシ").reason, R_PENDING);
+  const soil = ruleOutcome(null, moku, "プランターの土づくり");
+  assert.equal(soil.verdict, "不可"); // 農薬以外の評価が無く、有毒でないことを確かめられないため使用NG（第8版）
+  assert.equal(soil.reason, MATERIAL_UNDISCLOSED_REASON);
 });
