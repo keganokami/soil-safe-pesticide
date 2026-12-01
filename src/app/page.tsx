@@ -9,6 +9,7 @@ import { Result } from "@/presentation/components/Result";
 import { ErrorBoundary } from "@/presentation/components/ErrorBoundary";
 import { VerdictChip } from "@/presentation/components/verdict-style";
 import { MaterialBadge } from "@/presentation/components/MaterialBadge";
+import { SeasonalPicks } from "@/presentation/components/SeasonalPicks";
 import { RequestCard } from "@/presentation/components/RequestCard";
 import { Skeleton } from "@/presentation/components/Skeleton";
 import { ChevronLeft, ChevronRight, ExternalLink, Search, Sprout } from "@/presentation/components/icons";
@@ -189,6 +190,9 @@ export default function Home() {
             </div>
 
             <div className="mt-4">{errorBox}</div>
+
+            {/* 検索中は出さない（主役は検索と判定） */}
+            {index && !query && <SeasonalPicks index={index} onOpen={navigate} />}
 
             {!index && !error && <Skeleton list />}
 
