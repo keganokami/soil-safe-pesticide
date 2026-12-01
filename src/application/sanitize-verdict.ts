@@ -3,9 +3,10 @@ import { isObj, isStr, isStrArr } from "../domain/guards";
 import { cleanText, findNgWord, isSafeUrl } from "../domain/text";
 import {
   RISK_AXIS_KEYS, isAgentKind, isAquaticNotice, isControlClaim, isDilution, isDisclosure, isLabelWarning, isLevel, isMaterialCategory,
-  isMaterialType, isOrigin, isPoisonStatus, isUseIntent, isVerdictKind,
-  type Assessment, type MaterialAssessment, type RiskAxisKey, type Verdict,
+  isMaterialType, isOrigin, isPoisonStatus, isSeason, isUseIntent, isVerdictKind, SEASON_NOTE_MAX,
+  type Assessment, type MaterialAssessment, type RiskAxisKey, type SeasonNote, type Verdict,
 } from "../domain/verdict";
+import { finalizeSeasons } from "../domain/season";
 
 export type SanitizeMode = "generated" | "published";
 export type SanitizeResult = { ok: true; verdict: Verdict } | { ok: false; reason: string };
@@ -27,6 +28,16 @@ function materialAssessmentOf(raw: unknown, t: (s: unknown, n: number) => string
     controlClaim: isControlClaim(raw.controlClaim) ? raw.controlClaim : "不明",
     detail: t(raw.detail, 800),
   };
+}
+
+/** おすすめの時期。季節名が不正な項目は捨て、一言は整える。無い・配列でなければ undefined */
+function seasonsOf(raw: unknown, t: (s: unknown, n: number) => string): SeasonNote[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const list: SeasonNote[] = [];
+  for (const x of raw) {
+    if (isObj(x) && isSeason(x.season)) list.push({ season: x.season, note: t(x.note, SEASON_NOTE_MAX).replace(/\s+/g, " ") });
+  }
+  return list;
 }
 
 /**
@@ -101,11 +112,14 @@ export function sanitizeVerdict(raw: unknown, mode: SanitizeMode): SanitizeResul
   };
   const ma = materialAssessmentOf(v.materialAssessment, t);
   if (ma) out.materialAssessment = ma;
+  // おすすめの時期。生成直後は無ければ空、公開前の再検査は古いデータの形を変えない（使用NG・判定不能では空に）
+  const seasons = seasonsOf(v.seasons, t) ?? (mode === "generated" ? [] : undefined);
+  if (seasons) out.seasons = seasons;
   if (!out.summary || !out.product.name) return { ok: false, reason: "要旨または製品名が空です" };
   const ng = findNgWord(JSON.stringify(out), "output");
   if (ng) return { ok: false, reason: `出力に不適切な語句が含まれています（${ng}）` };
   // ラベルの水産動植物注意の区分。不正・欠落は、生成直後なら「確認できず」、公開前の再検査なら付けない
   if (isLabelWarning(aqRaw.labelWarning)) out.soilAssessment.aquaticRiskOnSpill.labelWarning = aqRaw.labelWarning;
   else if (mode === "generated") out.soilAssessment.aquaticRiskOnSpill.labelWarning = "確認できず";
-  return { ok: true, verdict: out };
+  return { ok: true, verdict: finalizeSeasons(out) };
 }
