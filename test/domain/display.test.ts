@@ -33,7 +33,8 @@ test("cautionsHeading", () => {
 
 test("isStaleCriteria", () => {
   assert.equal(isStaleCriteria({}), true);
-  assert.equal(isStaleCriteria({ criteriaVersion: 8 }), false);
+  assert.equal(isStaleCriteria({ criteriaVersion: 9 }), false);
+  assert.equal(isStaleCriteria({ criteriaVersion: 8 }), true);
   assert.equal(isStaleCriteria({ criteriaVersion: 7 }), true);
   assert.equal(isStaleCriteria({ criteriaVersion: 6 }), true);
   assert.equal(isStaleCriteria({ criteriaVersion: 5 }), true);

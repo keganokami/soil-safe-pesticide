@@ -28,6 +28,13 @@ export type ControlClaim = (typeof CONTROL_CLAIMS)[number];
 export const MATERIAL_TYPES = ["化学肥料", "有機肥料", "活力剤", "土壌改良材・用土", "その他"] as const;
 export type MaterialType = (typeof MATERIAL_TYPES)[number];
 
+// おすすめの時期（第9版）。月との対応は domain/season.ts
+export const SEASONS = ["春", "梅雨前", "夏", "秋", "冬"] as const;
+export type Season = (typeof SEASONS)[number];
+export type SeasonNote = { season: Season; note: string };
+/** 季節ごとの一言の最大文字数 */
+export const SEASON_NOTE_MAX = 60;
+
 export type MaterialAssessment = {
   materialType: MaterialType;
   disclosure: Disclosure;
@@ -78,6 +85,8 @@ export type Verdict = {
     aquaticRiskOnSpill: Assessment & { labelWarning?: LabelWarning };
   };
   reasons: string[];
+  /** おすすめの時期（第9版）。使う季節と一言。使用NG・判定不能では空。古いデータには無い */
+  seasons?: SeasonNote[];
   usage: {
     targetCropsAndPests: string;
     dilution: string;
@@ -119,3 +128,4 @@ export const isPoisonStatus = oneOf(POISON_STATUSES);
 export const isAquaticNotice = oneOf(AQUATIC_NOTICES);
 export const isControlClaim = oneOf(CONTROL_CLAIMS);
 export const isMaterialType = oneOf(MATERIAL_TYPES);
+export const isSeason = oneOf(SEASONS);
