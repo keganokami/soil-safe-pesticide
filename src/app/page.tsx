@@ -172,7 +172,7 @@ export default function Home() {
             <RequestCard query={query.trim()} exact={index ? findExactEntry(index, query) : null} onOpen={navigate} />
 
             <label htmlFor="q" className="mt-6 mb-1.5 block text-sm font-bold">
-              判定済みの商品から探す{index && <span className="ml-1 font-normal text-muted">（{index.length}件）</span>}
+              商品名で探す
             </label>
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-muted" />
@@ -198,7 +198,9 @@ export default function Home() {
 
             {index && results.length > 0 && (
               <>
-                {query && <p className="mb-2 text-xs text-muted">{results.length} 件</p>}
+                <h2 className="mt-8 mb-2 text-base font-bold">
+                  判定済みの商品<span className="ml-1 font-normal text-muted">（{results.length}件）</span>
+                </h2>
                 <ul className="space-y-2">
                   {results.map((e) => (
                     <li key={e.id}>

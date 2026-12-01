@@ -74,6 +74,35 @@ export const Sprout = ({ className }: P) => (
     <path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z" />
   </svg>
 );
+export const Flower = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 2a3 3 0 0 1 0 7M12 22a3 3 0 0 1 0-7M2 12a3 3 0 0 1 7 0M22 12a3 3 0 0 0-7 0" />
+  </svg>
+);
+export const CloudRain = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2" />
+    <path d="M8 19v2M12 19v2M16 19v2" />
+  </svg>
+);
+export const Sun = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+  </svg>
+);
+export const Leaf = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z" />
+    <path d="M2 21c0-3 1.9-5.4 5.1-6.5" />
+  </svg>
+);
+export const Snowflake = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1" />
+  </svg>
+);
 export const ExternalLink = ({ className }: P) => (
   <svg {...base} className={className}>
     <path d="M15 3h6v6" />

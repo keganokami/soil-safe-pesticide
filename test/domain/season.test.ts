@@ -75,21 +75,21 @@ test("sanitizeVerdict: 不正な季節は捨て、一言を整える。使用NG�
   assert.ok(!("seasons" in pub.verdict));
 });
 
-test("index.json: seasons（季節名のみ）が入り、古いデータでは省略される", async () => {
+test("index.json: seasons（季節と一言）が入り、古いデータでは省略される", async () => {
   const f = clone(loadFixture("22801"));
   f.verdict = withSeasons(f.verdict);
   const e = toIndexEntry(f.id, f, f.verdict);
-  assert.deepEqual(e.seasons, ["春", "夏"]);
+  assert.deepEqual(e.seasons, [{ season: "春", note: "植え付け前に" }, { season: "夏", note: "生育期に" }]);
   assert.ok(isIndexEntry(e));
   const old = loadFixture("24181");
   const oe = toIndexEntry(old.id, old, old.verdict);
   assert.ok(!("seasons" in oe));
   assert.ok(isIndexEntry(oe));
-  assert.equal(isIndexEntry({ ...e, seasons: ["雨季"] }), false);
+  assert.equal(isIndexEntry({ ...e, seasons: [{ season: "雨季", note: "x" }] }), false);
   assert.equal(isIndexEntry({ ...e, seasons: "春" }), false);
   const { store } = fakeStore({ "22801": f, "24181": old });
   const { index } = await publishIndex(store, { rewrite: false });
-  assert.deepEqual(index.find((x) => x.id === "22801")?.seasons, ["春", "夏"]);
+  assert.deepEqual(index.find((x) => x.id === "22801")?.seasons?.map((s) => s.season), ["春", "夏"]);
   assert.ok(!("seasons" in (index.find((x) => x.id === "24181") ?? {})));
 });
 

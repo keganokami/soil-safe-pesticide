@@ -10,6 +10,11 @@ export const SEASON_MONTHS: Record<Season, readonly number[]> = {
   冬: [12, 1, 2],
 };
 
+/** 見出し用の月の範囲 */
+export const SEASON_MONTH_LABEL: Record<Season, string> = {
+  春: "3〜4月", 梅雨前: "5〜6月", 夏: "7〜8月", 秋: "9〜11月", 冬: "12〜2月",
+};
+
 /** 月（1〜12）から季節を決める */
 export function seasonOf(month: number): Season {
   if (!Number.isInteger(month) || month < 1 || month > 12) throw new RangeError(`月が不正です: ${month}`);
