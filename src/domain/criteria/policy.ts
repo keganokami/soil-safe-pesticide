@@ -109,10 +109,19 @@ export const CASTOR_RE = /ひまし|ヒマシ|蓖麻|トウゴマ|唐胡麻|cast
 /** 消石灰・生石灰（目に入ると失明のおそれ）。苦土石灰・有機石灰・かき殻石灰など刺激の弱いものは含めない */
 export const SLAKED_LIME_RE = /消石灰|生石灰|水酸化カルシウム|酸化カルシウム/;
 
-const containsCastor = (v: Verdict): boolean =>
-  CASTOR_RE.test([v.product.name, ...v.product.activeIngredients, v.product.pesticideType, v.materialAssessment?.detail].filter(Boolean).join(" "));
-const containsSlakedLime = (v: Verdict): boolean =>
-  SLAKED_LIME_RE.test([v.product.name, ...v.product.activeIngredients, v.product.pesticideType, v.materialAssessment?.detail].filter(Boolean).join(" "));
+/** 「含まない」「不使用」など、成分が入っていないことを述べる言い方 */
+const NEGATION_RE = /含まない|含まず|含まれ(て)?(い)?ない|含まれていません|含みません|不使用|使用していない|使っていない|無添加|なし|無し|ではない|ありません|見当たら/;
+
+/** 製品名・成分・種類・評価の詳細を、読点・句点・空白などで区切った語句のうち、否定の言い方を含まないものだけを返す */
+function ingredientPhrases(v: Verdict): string[] {
+  const text = [v.product.name, ...v.product.activeIngredients, v.product.pesticideType, v.materialAssessment?.detail].filter(Boolean).join("\n");
+  return text.split(/[、。，．,.;；\n\s／/]+/).filter((t) => t && !NEGATION_RE.test(t));
+}
+
+/** ひまし油かすを含む（「ひまし油かす：含まない」のような否定の記載は数えない） */
+export const containsCastor = (v: Verdict): boolean => ingredientPhrases(v).some((t) => CASTOR_RE.test(t));
+/** 消石灰・生石灰を含む（否定の記載は数えない） */
+export const containsSlakedLime = (v: Verdict): boolean => ingredientPhrases(v).some((t) => SLAKED_LIME_RE.test(t));
 
 /**
  * 農薬以外の資材の簡易基準。実在して有毒でなければ使用OK、使い方は「必ず守ること」で示す。

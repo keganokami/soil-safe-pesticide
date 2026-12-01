@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classifyMaterial, resolveIntent } from "../../src/domain/criteria/material";
-import { decideVerdict, ensureMaterialCautions, materialRuleOutcome, ruleOutcome } from "../../src/domain/criteria/policy";
+import { containsCastor, containsSlakedLime, decideVerdict, ensureMaterialCautions, materialRuleOutcome, ruleOutcome } from "../../src/domain/criteria/policy";
 import {
   MATERIAL_DILUTION_CAUTIONS, MATERIAL_SOLID_CAUTIONS, NON_PESTICIDE_PEST_CAUTION, NON_PESTICIDE_RULES, PENDING_MATERIAL_NOTE, PENDING_SOIL_CAUTION,
   LIME_CAUTION, MATERIAL_CATEGORY_DEFS, MATERIAL_CLAIM_UNKNOWN_REASON, MATERIAL_ORIGIN_UNKNOWN_REASON, MATERIAL_TYPE_DEFS, MATERIAL_UNDISCLOSED_REASON, R_CASTOR, R_CLAIM, R_PENDING,
@@ -293,4 +293,20 @@ test("第8版: 薄めて使う・粒固形は使用OKで、必須の注意が入
   assert.equal(unk.override?.reason, MATERIAL_CLAIM_UNKNOWN_REASON);
   // AIが条件付きOKなら、使用OKに上げない
   assert.equal(decideVerdict(null, setKind(fx("07"), "条件付き許可")).verdict.verdict, "条件付き許可");
+});
+
+test("ひまし油かす・消石灰の「含まない」という記載では、使用NGや石灰の注意にしない（HB-101 の誤判定の再発防止）", () => {
+  const base = fx("01");
+  const neg = {
+    ...base,
+    product: { ...base.product, activeIngredients: ["スギ抽出液 ヒノキ抽出液（濃度は非公表） ひまし油かす（トウゴマ）：含まない 消石灰・生石灰：含まない"] },
+    materialAssessment: { ...base.materialAssessment!, detail: "ひまし油かすは含まれていません。消石灰も使用していない。" },
+  };
+  assert.equal(containsCastor(neg), false);
+  assert.equal(containsSlakedLime(neg), false);
+  assert.notEqual(materialRuleOutcome(neg).reason, R_CASTOR);
+  // 含む場合は、否定の語が別の語句にあっても検出する
+  const pos = { ...neg, product: { ...neg.product, activeIngredients: ["ひまし油かす", "毒物・劇物は含まない"] } };
+  assert.equal(containsCastor(pos), true);
+  assert.equal(materialRuleOutcome(pos).reason, R_CASTOR);
 });
