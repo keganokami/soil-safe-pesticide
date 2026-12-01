@@ -27,6 +27,7 @@ src/
     guards.ts        型ガード（isObj / isStr / isStrArr / isPositiveInt）
     request.ts       リクエストの契約: 項目名・ラベル・受付コメント・商品名検査・Issue本文の取り込み・回数制限
     published.ts     公開JSONの契約: IndexEntry / VerdictFile・ID_RE・検査関数・isFreshVerdict・toIndexEntry
+    season.ts        おすすめの時期（seasonOf・normalizeSeasons・finalizeSeasons。使用NG・判定不能では空）。純粋関数
     display.ts       VERDICT_LABEL・cautionsHeading・isStaleCriteria・toResidentWording、資材の区分の表示（categoryOf・isPesticideSide・materialBadgeOf・NON_PESTICIDE_INTRO）
     criteria/
       version.ts     CRITERIA_VERSION
@@ -46,6 +47,7 @@ src/
     famic.ts, claude-cli.ts, fs-verdict-store.ts, fs-request-source.ts, github-actions.ts, runtime.ts
   presentation/      React / Next の部品。domain と presentation だけを import
     components/      Result・RequestCard・MaterialBadge（区分の目印）・Basis（判定の根拠欄）・CriteriaTabs（判定基準の2タブ）など
+    seasonal.ts      トップの「今の時期」欄の絞り込み（seasonalPicks。季節・判定で絞り、最大8件）
     tabs.ts          nextTab（タブのキー操作。純粋関数）
     fetch-json.ts, search.ts, request-url.ts, format.ts
   app/               Next の app router（presentation の一部）
