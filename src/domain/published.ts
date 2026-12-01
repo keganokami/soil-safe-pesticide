@@ -6,7 +6,7 @@ import { normalizeSeasons } from "./season";
 import { cleanText } from "./text";
 import {
   LABEL_WARNINGS, isAgentKind, isAquaticNotice, isControlClaim, isDilution, isDisclosure, isMaterialCategory, isMaterialType, isOrigin,
-  isPoisonStatus, isSeason, isUseIntent, LEVELS, RISK_AXIS_KEYS, USAGE_LIST_KEYS, USAGE_TEXT_KEYS, VERDICT_KINDS, type MaterialCategory, type MaterialType, type Season, type Verdict, type VerdictKind } from "./verdict";
+  isPoisonStatus, isSeason, isUseIntent, LEVELS, RISK_AXIS_KEYS, USAGE_LIST_KEYS, USAGE_TEXT_KEYS, VERDICT_KINDS, type MaterialCategory, type MaterialType, type SeasonNote, type Verdict, type VerdictKind } from "./verdict";
 
 /** public/data/index.json の1行 */
 export type IndexEntry = {
@@ -20,7 +20,7 @@ export type IndexEntry = {
   criteriaVersion?: number; // 判定に使った基準の版。古いデータには無い
   materialCategory?: MaterialCategory; // 資材の区分。古いデータには無い（農薬として扱う）
   materialType?: MaterialType; // 農薬以外の資材の種類。あるときだけ
-  seasons?: Season[]; // おすすめの時期（季節名のみ）。古いデータには無い
+  seasons?: SeasonNote[]; // おすすめの時期（季節と一言）。古いデータには無い
 };
 
 /** public/data/verdicts/<id>.json */
@@ -67,7 +67,7 @@ export function toIndexEntry(
     criteriaVersion: criteriaVersionOf(data),
     ...(v.product.materialCategory ? { materialCategory: v.product.materialCategory } : {}),
     ...(v.materialAssessment ? { materialType: v.materialAssessment.materialType } : {}),
-    ...(v.seasons ? { seasons: normalizeSeasons(v.seasons).map((s) => s.season) } : {}),
+    ...(v.seasons ? { seasons: normalizeSeasons(v.seasons) } : {}),
   };
 }
 
@@ -82,6 +82,8 @@ export function safeHref(u: unknown): string | null {
   }
 }
 
+const isSeasonNotes = (a: unknown): boolean => Array.isArray(a) && a.every((x) => isObj(x) && isSeason(x.season) && isStr(x.note));
+
 export function isIndexEntry(e: unknown): e is IndexEntry {
   return (
     isObj(e) && isSafeId(e.id) && isStr(e.name) && isStr(e.query) && isStr(e.pesticideType) &&
@@ -89,7 +91,7 @@ export function isIndexEntry(e: unknown): e is IndexEntry {
     (e.criteriaVersion === undefined || isPositiveInt(e.criteriaVersion)) &&
     (e.materialCategory === undefined || isMaterialCategory(e.materialCategory)) &&
     (e.materialType === undefined || isMaterialType(e.materialType)) &&
-    (e.seasons === undefined || (Array.isArray(e.seasons) && e.seasons.every(isSeason))) && (VERDICT_KINDS as readonly string[]).includes(e.verdict as string)
+    (e.seasons === undefined || isSeasonNotes(e.seasons)) && (VERDICT_KINDS as readonly string[]).includes(e.verdict as string)
   );
 }
 
@@ -108,7 +110,7 @@ export function isVerdictFile(d: unknown): d is VerdictFile {
   if (!isStr(p.name) || !isStrArr(p.activeIngredients) || !isStrArr(v.reasons) || !isStrArr(v.alternatives)) return false;
   if (d.criteriaVersion !== undefined && !isPositiveInt(d.criteriaVersion)) return false;
   if (v.keyCautions !== undefined && !isStrArr(v.keyCautions)) return false;
-  if (v.seasons !== undefined && !(Array.isArray(v.seasons) && v.seasons.every((x) => isObj(x) && isSeason(x.season) && isStr(x.note)))) return false;
+  if (v.seasons !== undefined && !isSeasonNotes(v.seasons)) return false;
   for (const k of RISK_AXIS_KEYS) {
     const a = sa[k];
     if (!isObj(a) || !(LEVELS as readonly string[]).includes(a.level as string) || !isStr(a.detail)) return false;
