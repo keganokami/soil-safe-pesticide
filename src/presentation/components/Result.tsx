@@ -10,6 +10,7 @@ import { isUsable, type Verdict } from "@/domain/verdict";
 import { formatDate } from "../format";
 import { MaterialBasis, PesticideBasis } from "./Basis";
 import { MaterialBadge } from "./MaterialBadge";
+import { SeasonStrip } from "./SeasonStrip";
 import { AlertTriangle, ChevronDown, ExternalLink, ShieldAlert } from "./icons";
 import { VERDICT_STYLE } from "./verdict-style";
 
@@ -141,6 +142,9 @@ export function Result({ data }: { data: VerdictFile }) {
           )}
         </section>
       )}
+
+      {/* ── おすすめの時期（使用OK・条件付きOKのみ。古いデータ・使用NGでは出ない） ── */}
+      {ok && <SeasonStrip seasons={v.seasons} />}
 
       {/* ── 詳細（折りたたみ） ── */}
       <div className="space-y-2">
