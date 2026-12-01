@@ -142,3 +142,12 @@ test("setupSheetSync は開けない SHEET_ID を自動で作り直さない。�
   assert.ok(body("createSheet_").includes('setProperty("SHEET_ID"'));
   assert.ok(body("finishSetup_").includes("if (!has)"));
 });
+
+test("index に seasons（第9版）があっても、シートの行は変わらず、履歴も増えない", () => {
+  const sync = loadSync();
+  const plain = sync.planSync_([entry()], [], T1);
+  const withSeasons = sync.planSync_([entry({ seasons: ["春", "秋"] })], [], T1);
+  assert.deepEqual(withSeasons.current, plain.current);
+  assert.equal(sync.parseIndex_([entry({ seasons: ["春"] })]).length, 1);
+  assert.equal(sync.planSync_([entry({ seasons: ["夏"] })], plain.current, T2).history.length, 0);
+});

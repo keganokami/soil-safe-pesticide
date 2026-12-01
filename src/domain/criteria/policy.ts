@@ -2,6 +2,7 @@
 // 判定区分の決め方は text.ts の VERDICT_RULES と同じ順（categorical-ng → undeterminable → data-ng → permit → conditional）。
 import { isPesticideSide } from "../display";
 import { NON_SPRAY_FORMULATION_RE, formulationOf, isDilutedProduct, isReadyToUseSpray, type PesticideDetail } from "../registration";
+import { finalizeSeasons } from "../season";
 import { EMPTY_USAGE, REQUIRED_AXIS_KEYS, isUsable, type Verdict, type VerdictKind } from "../verdict";
 import { classifyMaterial, SPECIFIC_MATERIAL_RE } from "./material";
 import {
@@ -161,10 +162,10 @@ function applyOverride(v: Verdict, o: Override): Verdict {
   const labelled = v.reasons.map((r) => (AI_ORIGINAL_PREFIX + r).slice(0, 400));
   const base = { ...v, verdict: o.to, reasons: [o.reason, ...labelled].slice(0, 10) };
   if (o.to === "不可") {
-    return { ...base, summary: `判定基準により、この区画では使えません（使用NG）。${o.reason}。`, keyCautions: [o.reason.slice(0, 120)], usage: EMPTY_USAGE };
+    return { ...base, summary: `判定基準により、この区画では使えません（使用NG）。${o.reason}。`, keyCautions: [o.reason.slice(0, 120)], usage: EMPTY_USAGE, seasons: [] };
   }
   if (o.to === "判定不能") {
-    return { ...base, summary: `判定基準により、判定不能としました。${o.reason}。`, keyCautions: [o.reason.slice(0, 120)], usage: EMPTY_USAGE };
+    return { ...base, summary: `判定基準により、判定不能としました。${o.reason}。`, keyCautions: [o.reason.slice(0, 120)], usage: EMPTY_USAGE, seasons: [] };
   }
   return { ...base, summary: `判定基準により、条件付きOKとしています。${o.reason}。` };
 }
@@ -258,9 +259,9 @@ export function decideVerdict(detail: PesticideDetail | null, ai: Verdict, ctx?:
   }
   const override: Override | null = to ? { from: k, to, rule: o.rule, reason: o.reason ?? "" } : null;
   const v1 = override ? applyOverride(v0, override) : v0;
-  if (!pesticideSide) return { verdict: ensureMaterialCautions(v1), override };
+  if (!pesticideSide) return { verdict: finalizeSeasons(ensureMaterialCautions(v1)), override };
   // 農薬・特定防除資材には農薬以外の資材の評価を残さない（区分の記録を混ぜない）
   const { materialAssessment, ...rest } = ensureDilutionCaution(detail, v1);
   void materialAssessment;
-  return { verdict: rest, override };
+  return { verdict: finalizeSeasons(rest), override };
 }
