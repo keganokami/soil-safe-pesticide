@@ -32,7 +32,7 @@ export function SeasonalPicks({ index, onOpen }: { index: IndexEntry[]; onOpen: 
       </h2>
       <p className="mt-1 text-xs leading-relaxed text-muted">判定済みの資材のうち、この時期によく使うもの</p>
       <ul className="mt-3 space-y-1.5">
-        {picks.map(({ entry: e, note }) => (
+        {picks.map(({ entry: e, note, yearRound }) => (
           <li key={e.id}>
             <a
               href={`?id=${encodeURIComponent(e.id)}`}
@@ -44,7 +44,10 @@ export function SeasonalPicks({ index, onOpen }: { index: IndexEntry[]; onOpen: 
             >
               <span className="min-w-0 flex-1">
                 <span className="line-clamp-2 text-sm font-bold break-words">{e.name}</span>
-                {note && <span className="block truncate text-xs text-muted">{note}</span>}
+                <span className="flex min-w-0 items-center gap-1.5">
+                  {yearRound && <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary-strong">通年</span>}
+                  {note && <span className="min-w-0 truncate text-xs text-muted">{note}</span>}
+                </span>
               </span>
               <VerdictChip verdict={e.verdict} />
               <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
