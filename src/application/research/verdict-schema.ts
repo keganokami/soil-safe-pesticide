@@ -1,6 +1,6 @@
 import {
   AGENT_KINDS, AQUATIC_NOTICES, CONTROL_CLAIMS, DILUTIONS, DISCLOSURES, LABEL_WARNINGS, LEVELS, MATERIAL_CATEGORIES, MATERIAL_TYPES, ORIGINS,
-  POISON_STATUSES, USE_INTENTS, VERDICT_KINDS,
+  POISON_STATUSES, SEASONS, SEASON_NOTE_MAX, USE_INTENTS, VERDICT_KINDS,
 } from "../../domain/verdict";
 
 const str = { type: "string" } as const;
@@ -19,7 +19,7 @@ const level = {
 export const VERDICT_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["verdict", "summary", "keyCautions", "product", "materialAssessment", "soilAssessment", "reasons", "usage", "alternatives", "sources"],
+  required: ["verdict", "summary", "keyCautions", "product", "materialAssessment", "soilAssessment", "reasons", "seasons", "usage", "alternatives", "sources"],
   properties: {
     verdict: { type: "string", enum: [...VERDICT_KINDS], description: "判定区分（JSONの値。文章では使用OK・条件付きOK・使用NGと書く）" },
     summary: { type: "string", description: "判定の要旨（2〜3文）" },
@@ -100,6 +100,19 @@ export const VERDICT_JSON_SCHEMA = {
       },
     },
     reasons: { ...strArr, description: "判定理由（使用NGの場合は特に具体的に）" },
+    seasons: {
+      type: "array",
+      description: `おすすめの時期。家庭菜園で一般的に、この資材を使う（使うことが多い）季節と一言。使う時期が無い季節は入れない。同じ季節は1回だけ。使用NG・判定不能なら空配列`,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["season", "note"],
+        properties: {
+          season: { type: "string", enum: [...SEASONS] },
+          note: { type: "string", description: `その季節の使い方の一言（1行、${SEASON_NOTE_MAX}字以内）` },
+        },
+      },
+    },
     usage: {
       type: "object",
       additionalProperties: false,
