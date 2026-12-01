@@ -4,7 +4,7 @@ import { classifyMaterial, resolveIntent } from "../../src/domain/criteria/mater
 import { decideVerdict, ensureMaterialCautions, materialRuleOutcome, ruleOutcome } from "../../src/domain/criteria/policy";
 import {
   MATERIAL_DILUTION_CAUTIONS, MATERIAL_SOLID_CAUTIONS, NON_PESTICIDE_PEST_CAUTION, NON_PESTICIDE_RULES, PENDING_MATERIAL_NOTE, PENDING_SOIL_CAUTION,
-  LIME_CAUTION, MATERIAL_CATEGORY_DEFS, MATERIAL_CLAIM_UNKNOWN_REASON, MATERIAL_TYPE_DEFS, MATERIAL_UNDISCLOSED_REASON, R_CASTOR, R_CLAIM, R_PENDING,
+  LIME_CAUTION, MATERIAL_CATEGORY_DEFS, MATERIAL_CLAIM_UNKNOWN_REASON, MATERIAL_ORIGIN_UNKNOWN_REASON, MATERIAL_TYPE_DEFS, MATERIAL_UNDISCLOSED_REASON, R_CASTOR, R_CLAIM, R_PENDING,
 } from "../../src/domain/criteria/text";
 import type { MaterialCategory, Verdict } from "../../src/domain/verdict";
 import { clone, loadFixture, setCategory, setCautions, setKind, setMaterial } from "../helpers";
@@ -76,16 +76,17 @@ test("materialRuleOutcome の表", () => {
   const ok = { origin: "植物・食品由来", dilution: "そのまま使う", poisonous: "該当しない" } as const;
   assert.equal(m(ok).verdict, "許可");
   assert.equal(m({ ...ok, origin: "肥料の登録・届出あり" }).verdict, "許可");
-  // 第8版: 由来・毒性が不明でも、有毒と分かっていなければ使用OK（上限を撤廃）
-  assert.equal(m({ ...ok, origin: "その他・不明" }).verdict, "許可");
+  // 第8版: 毒性が不明でも、有毒と分かっていなければ使用OK（上限を撤廃）。ただし由来が不明（国内の肥料の登録・届出も無い）なら使用NG
+  assert.deepEqual([m({ ...ok, origin: "その他・不明" }).verdict, m({ ...ok, origin: "その他・不明" }).reason], ["不可", MATERIAL_ORIGIN_UNKNOWN_REASON]);
   assert.equal(m({ ...ok, poisonous: "不明" }).verdict, "許可");
   // 防除をうたっていないか確かめられないものは、農薬登録の無い防除資材のおそれがあるため使用NG
   assert.deepEqual([m({ ...ok, controlClaim: "不明" }).verdict, m({ ...ok, controlClaim: "不明" }).reason], ["不可", MATERIAL_CLAIM_UNKNOWN_REASON]);
   assert.equal(m({ ...ok, disclosure: "主な成分のみ公表" }).verdict, "許可");
   // 粒・固形・粉、薄めて使う、不明も使用OK（使い方は「必ず守ること」で示す）
-  for (const origin of ["植物・食品由来", "肥料の登録・届出あり", "その他・不明"] as const) {
+  for (const origin of ["植物・食品由来", "肥料の登録・届出あり"] as const) {
     assert.equal(m({ origin, dilution: "粒・固形・粉", poisonous: "該当しない" }).verdict, "許可");
   }
+  assert.equal(m({ origin: "その他・不明", dilution: "粒・固形・粉", poisonous: "該当しない" }).verdict, "不可");
   assert.equal(m({ dilution: "薄めて使う" }).verdict, "許可");
   assert.equal(m({ dilution: "不明" }).verdict, "許可");
 });
@@ -279,7 +280,7 @@ test("第8版: 消石灰は使用OKで、保護メガネの注意が必ず入る
 });
 
 test("第8版: 薄めて使う・粒固形は使用OKで、必須の注意が入る。非公表・防除不明は使用NG", () => {
-  const liq = decideVerdict(null, setKind(setMaterial(fx("01"), { dilution: "薄めて使う", origin: "その他・不明" }), "許可"));
+  const liq = decideVerdict(null, setKind(setMaterial(fx("01"), { dilution: "薄めて使う", origin: "肥料の登録・届出あり" }), "許可"));
   assert.equal(liq.verdict.verdict, "許可");
   for (const t of MATERIAL_DILUTION_CAUTIONS) assert.ok((liq.verdict.keyCautions ?? []).includes(t));
   const solid = decideVerdict(null, setCautions(setKind(setMaterial(fx("07"), { dilution: "粒・固形・粉" }), "許可"), ["規定の量を守る"]));

@@ -6,7 +6,7 @@ import { EMPTY_USAGE, REQUIRED_AXIS_KEYS, isUsable, type Verdict, type VerdictKi
 import { classifyMaterial, SPECIFIC_MATERIAL_RE } from "./material";
 import {
   DILUTION_CAUTIONS, LIME_CAUTION, MATERIAL_DILUTION_CAUTIONS, MATERIAL_SOLID_CAUTIONS,
-  MATERIAL_CLAIM_UNKNOWN_REASON, MATERIAL_UNDISCLOSED_REASON, NON_PESTICIDE_PEST_CAUTION, PENDING_SOIL_CAUTION, R_CLAIM, R_CASTOR, R_PENDING, R_UNCLASSIFIED, R_UNREGISTERED_CLAIMED, type RuleId,
+  MATERIAL_CLAIM_UNKNOWN_REASON, MATERIAL_ORIGIN_UNKNOWN_REASON, MATERIAL_UNDISCLOSED_REASON, NON_PESTICIDE_PEST_CAUTION, PENDING_SOIL_CAUTION, R_CLAIM, R_CASTOR, R_PENDING, R_UNCLASSIFIED, R_UNREGISTERED_CLAIMED, type RuleId,
 } from "./text";
 
 export type RuleOutcome = { rule: RuleId; verdict: VerdictKind; reason: string | null };
@@ -116,7 +116,7 @@ const containsSlakedLime = (v: Verdict): boolean =>
 
 /**
  * 農薬以外の資材の簡易基準。実在して有毒でなければ使用OK、使い方は「必ず守ること」で示す。
- * 使用NG（毒物・劇物／水生生物への強い注意／ひまし油かす／成分非公表／防除をうたっていないか不明）→ 使用OK
+ * 使用NG（毒物・劇物／水生生物への強い注意／ひまし油かす／成分非公表／防除をうたっていないか不明／由来が不明）→ 使用OK
  */
 export function materialRuleOutcome(v: Verdict): RuleOutcome {
   const m = v.materialAssessment;
@@ -126,6 +126,8 @@ export function materialRuleOutcome(v: Verdict): RuleOutcome {
   if (!m || m.disclosure === "非公表") return ng(MATERIAL_UNDISCLOSED_REASON);
   // 防除をうたっていないことを確認できないときは、農薬登録の無い防除資材のおそれがあるため使用NG
   if (m.controlClaim === "不明") return ng(MATERIAL_CLAIM_UNKNOWN_REASON);
+  // 植物・食品由来でも国内の肥料の登録・届出でもないもの（成分のよく分からない海外製品など）は、有毒でないことを確かめられない
+  if (m.origin !== "植物・食品由来" && m.origin !== "肥料の登録・届出あり") return ng(MATERIAL_ORIGIN_UNKNOWN_REASON);
   return { rule: "permit", verdict: "許可", reason: null };
 }
 
