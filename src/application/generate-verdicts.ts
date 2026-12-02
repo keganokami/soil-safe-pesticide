@@ -11,7 +11,7 @@ import { cleanText } from "../domain/text";
 import { collectEntries } from "./collect-entries";
 import type { RunConfig } from "./config";
 import type { AgentRunner, Clock, Logger, RegistrationRepository, RequestSource, VerdictStore } from "./ports";
-import { resolveRegistration } from "./resolve-registration";
+import { isDifferentVariant, resolveRegistration } from "./resolve-registration";
 import { buildGateRequest, parseGateResult } from "./research/relevance-gate";
 import { buildVerdictRequest } from "./research/verdict-prompt";
 import { sanitizeVerdict } from "./sanitize-verdict";
@@ -148,7 +148,8 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
       // 見つかったときだけ登録情報つきの農薬として判定し直す。見つからなければ、農薬登録を確認できないものとして判定する）
       if (!detail && REG_NO_RE.test(aiRegNo) && (checked.verdict.product.isRegisteredPesticide || checked.verdict.product.materialCategory === "農薬")) {
         const found = await registrations.getDetail(aiRegNo).catch(() => null);
-        if (found) {
+        // 「殺虫剤入り」など、依頼と別の製品の登録情報には付け替えない
+        if (found && !isDifferentVariant(e.query, found.name)) {
           log.report(`- 🔁 ${e.query}: 登録番号 ${aiRegNo} の登録情報で判定し直します`);
           id = aiRegNo;
           detail = found;
