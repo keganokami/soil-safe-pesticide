@@ -1,0 +1,94 @@
+{
+  "id": "q-27efdce6c1",
+  "query": "牛ふん堆肥",
+  "generatedAt": "2026-12-02T00:35:01.615Z",
+  "model": "claude-opus-5-5",
+  "criteriaVersion": 9,
+  "detail": null,
+  "verdict": {
+    "verdict": "不可",
+    "summary": "判定基準により、この区画では使えません（使用NG）。ひまし油かす（トウゴマ）を含むため。犬などが食べると重い中毒（リシン）を起こした例があり、住民やペットが通る共用スペースでは使いません。",
+    "keyCautions": [
+      "ひまし油かす（トウゴマ）を含むため。犬などが食べると重い中毒（リシン）を起こした例があり、住民やペットが通る共用スペースでは使いません"
+    ],
+    "product": {
+      "name": "牛ふん堆肥（一般名称。複数メーカーが同名で販売）",
+      "registrationNumber": "",
+      "registrant": "特定のメーカーなし（各社が特殊肥料として都道府県に届出して販売）",
+      "pesticideType": "土壌改良用の有機質資材（特殊肥料・堆肥）",
+      "activeIngredients": [
+        "牛ふん（原料。おがくず・もみ殻・バーク等の副資材を含む製品が多い）",
+        "窒素全量・りん酸全量・加里全量（製品ごとに表示。一般に各1〜2%程度）",
+        "有機物（炭素窒素比を表示）"
+      ],
+      "isRegisteredPesticide": false,
+      "agentKind": "化学剤",
+      "materialCategory": "農薬以外の資材",
+      "useIntent": "読み取れない",
+      "identified": true
+    },
+    "soilAssessment": {
+      "persistence": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "mobility": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "soilOrganisms": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "aquaticRiskOnSpill": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません",
+        "labelWarning": "確認できず"
+      }
+    },
+    "reasons": [
+      "ひまし油かす（トウゴマ）を含むため。犬などが食べると重い中毒（リシン）を起こした例があり、住民やペットが通る共用スペースでは使いません",
+      "（AIの当初の見立て）農薬ではないため、成分の公開状況と使い方で判定した。毒物・劇物・ひまし油かすを含まず、水生生物への強い注意書きや防除の効能表示も無く、特殊肥料として届出と成分表示が義務づけられているため使用OK",
+      "（AIの当初の見立て）牛ふん堆肥は特殊肥料「堆肥」として、都道府県への届出と、原料・窒素・りん酸・加里・炭素窒素比などの品質表示が法律で義務づけられている",
+      "（AIの当初の見立て）天然の有機物で、土の団粒化や微生物を増やすのに役立ち、区画の土の健全さを保つ目的に合う",
+      "（AIの当初の見立て）ただし肥料分を含むため、こぼれて雨水と一緒に側溝から川へ流れると富栄養化の原因になる。土に混ぜ込み、こぼれたら回収する必要がある",
+      "（AIの当初の見立て）商品名が一般名称でメーカーを特定していないため、袋に届出をした都道府県と成分表示がある製品を選ぶことを条件にした"
+    ],
+    "usage": {
+      "targetCropsAndPests": "",
+      "dilution": "",
+      "amountForPlot": "",
+      "timing": "",
+      "maxApplications": "",
+      "method": "",
+      "soilProtectionTips": [],
+      "spillPrevention": []
+    },
+    "alternatives": [],
+    "sources": [
+      {
+        "title": "農林水産省 特殊肥料の品質表示に関する資料",
+        "url": "https://www.maff.go.jp/j/syouan/nouan/kome/k_hiryo/attach/pdf/index-77.pdf"
+      },
+      {
+        "title": "京都府 堆肥とは",
+        "url": "https://www.pref.kyoto.jp/nosan/documents/hp_taihitoha.pdf"
+      },
+      {
+        "title": "広島県 特殊肥料の品質表示について",
+        "url": "https://www.pref.hiroshima.lg.jp/uploaded/attachment/647823.pdf"
+      }
+    ],
+    "materialAssessment": {
+      "materialType": "有機肥料",
+      "disclosure": "主な成分のみ公表",
+      "origin": "肥料の登録・届出あり",
+      "dilution": "粒・固形・粉",
+      "poisonous": "該当しない",
+      "aquaticNotice": "注意なし",
+      "controlClaim": "うたっていない",
+      "detail": "牛ふん堆肥は肥料法の特殊肥料「堆肥」にあたり、販売するには都道府県への届出が必要。農林水産省告示「特殊肥料の品質表示基準」により、肥料の名称・種類・届出をした都道府県・表示者・正味重量・生産年月・原料・窒素全量・りん酸全量・加里全量・炭素窒素比・水分含有量の表示が義務づけられている。毒物・劇物にあたる成分やひまし油かすは原料に含まれず、防除の効能もうたわれない（一般的な製品の場合。購入時に袋の表示を確認）。"
+    },
+    "seasons": []
+  }
+}
