@@ -243,7 +243,7 @@ test("第8版: ひまし油かす（トウゴマ）を含むものは使用NG。
     withName(fx("07"), "ひまし油かす入り有機肥料"),
     withName(fx("07"), "有機肥料", ["トウゴマ油かす"]),
     withName(fx("07"), "有機肥料", ["castor meal"]),
-    (() => { const c = clone(fx("07")); c.materialAssessment!.detail = "原料に蓖麻粕を含む"; return c; })(),
+    withName(fx("07"), "有機肥料", ["蓖麻粕"]),
     (() => { const c = clone(fx("07")); c.product.pesticideType = "ヒマシ油"; return c; })(),
   ];
   for (const v of cases) {
@@ -309,4 +309,13 @@ test("ひまし油かす・消石灰の「含まない」という記載では�
   const pos = { ...neg, product: { ...neg.product, activeIngredients: ["ひまし油かす", "毒物・劇物は含まない"] } };
   assert.equal(containsCastor(pos), true);
   assert.equal(materialRuleOutcome(pos).reason, R_CASTOR);
+});
+
+test("評価の詳細の文章では、ひまし油かすを判定しない（「含まれず」「記載は確認されませんでした」などの誤検出を防ぐ）", () => {
+  for (const detail of ["ひまし油かすを含むという記載は確認されませんでした", "毒物・劇物にあたる成分やひまし油かすは原料に含まれず", "ひまし油かすを含む製品は使用NG", "原料に蓖麻粕を含む"]) {
+    const c = clone(fx("07"));
+    c.materialAssessment!.detail = detail;
+    assert.equal(containsCastor(c), false, detail);
+  }
+  assert.equal(containsCastor(withName(fx("07"), "有機肥料", ["油かす", "ひまし油かすは含まれず"])), false);
 });
