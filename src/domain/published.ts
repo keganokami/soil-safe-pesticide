@@ -1,6 +1,8 @@
 // 公開データ（public/data）の型と、画面側の検査: 配信データを信用せず、型が合わないものは表示しない
 import { CRITERIA_VERSION } from "./criteria/version";
 import { isObj, isPositiveInt, isStr, isStrArr } from "./guards";
+import { keywordsOf } from "./keywords";
+import { isPurpose, purposeOf, type Purpose } from "./purpose";
 import { REGISTRATION_NUMBER_PATTERN, type PesticideDetail } from "./registration";
 import { normalizeSeasons } from "./season";
 import { cleanText } from "./text";
@@ -21,6 +23,8 @@ export type IndexEntry = {
   materialCategory?: MaterialCategory; // 資材の区分。古いデータには無い（農薬として扱う）
   materialType?: MaterialType; // 農薬以外の資材の種類。あるときだけ
   seasons?: SeasonNote[]; // おすすめの時期（季節と一言）。古いデータには無い
+  keywords?: string[]; // 検索用の語（有効成分・作物・病害虫・資材の種類など）。古いデータには無い
+  purposes?: Purpose[]; // 用途の区分（虫・病気など）。古いデータには無く、その場合は表示時に導く
 };
 
 /** public/data/verdicts/<id>.json */
@@ -56,18 +60,23 @@ export function toIndexEntry(
   data: { query: unknown; generatedAt: string; criteriaVersion?: number; detail?: PesticideDetail | null },
   v: Verdict,
 ): IndexEntry {
+  const pesticideType = cleanText(data.detail?.basic?.["農薬の種類"] ?? v.product.pesticideType, 120);
+  const detail = data.detail ?? null;
+  const keywords = keywordsOf(detail, v).map((w) => cleanText(w, 40)).filter(Boolean);
   return {
     id,
     query: cleanText(data.query, 60),
     name: cleanText(data.detail?.name ?? v.product.name, 80),
     registrationNumber: cleanText(data.detail?.registrationNumber ?? v.product.registrationNumber, 10),
-    pesticideType: cleanText(data.detail?.basic?.["農薬の種類"] ?? v.product.pesticideType, 120),
+    pesticideType,
     verdict: v.verdict,
     generatedAt: data.generatedAt,
     criteriaVersion: criteriaVersionOf(data),
     ...(v.product.materialCategory ? { materialCategory: v.product.materialCategory } : {}),
     ...(v.materialAssessment ? { materialType: v.materialAssessment.materialType } : {}),
     ...(v.seasons ? { seasons: normalizeSeasons(v.seasons) } : {}),
+    ...(keywords.length > 0 ? { keywords } : {}),
+    purposes: purposeOf({ materialCategory: v.product.materialCategory, pesticideType, usage: detail?.basic?.["用途"] }),
   };
 }
 
@@ -91,7 +100,9 @@ export function isIndexEntry(e: unknown): e is IndexEntry {
     (e.criteriaVersion === undefined || isPositiveInt(e.criteriaVersion)) &&
     (e.materialCategory === undefined || isMaterialCategory(e.materialCategory)) &&
     (e.materialType === undefined || isMaterialType(e.materialType)) &&
-    (e.seasons === undefined || isSeasonNotes(e.seasons)) && (VERDICT_KINDS as readonly string[]).includes(e.verdict as string)
+    (e.seasons === undefined || isSeasonNotes(e.seasons)) &&
+    (e.keywords === undefined || isStrArr(e.keywords)) &&
+    (e.purposes === undefined || (Array.isArray(e.purposes) && e.purposes.every(isPurpose))) && (VERDICT_KINDS as readonly string[]).includes(e.verdict as string)
   );
 }
 
