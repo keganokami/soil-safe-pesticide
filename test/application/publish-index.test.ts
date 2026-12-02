@@ -29,3 +29,13 @@ test("invalid criteriaVersion is dropped to the default", async () => {
   const { index } = await publishIndex(store, { rewrite: false });
   assert.equal(index[0].criteriaVersion, 1);
 });
+
+test("index.json の各項目に keywords（40語以内）と purposes が付く", async () => {
+  const { store } = fakeStore(Object.fromEntries(FIXTURE_IDS.map((id) => [id, loadFixture(id)])));
+  const { index } = await publishIndex(store, { rewrite: false });
+  for (const e of index) {
+    assert.ok(Array.isArray(e.purposes) && e.purposes.length > 0, e.id);
+    assert.ok((e.keywords ?? []).length <= 40, e.id);
+  }
+  assert.ok(index.find((e) => e.id === "22506")?.keywords?.includes("うどんこ病"));
+});
