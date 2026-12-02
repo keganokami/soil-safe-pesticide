@@ -1,0 +1,95 @@
+{
+  "id": "q-1e34499607",
+  "query": "腐葉土",
+  "generatedAt": "2026-12-02T00:35:52.282Z",
+  "model": "claude-opus-5-5",
+  "criteriaVersion": 9,
+  "detail": null,
+  "verdict": {
+    "verdict": "不可",
+    "summary": "判定基準により、この区画では使えません（使用NG）。ひまし油かす（トウゴマ）を含むため。犬などが食べると重い中毒（リシン）を起こした例があり、住民やペットが通る共用スペースでは使いません。",
+    "keyCautions": [
+      "ひまし油かす（トウゴマ）を含むため。犬などが食べると重い中毒（リシン）を起こした例があり、住民やペットが通る共用スペースでは使いません"
+    ],
+    "product": {
+      "name": "腐葉土（一般名。各社から販売されている土壌改良材）",
+      "registrationNumber": "",
+      "registrant": "各社（特定のメーカーではない）",
+      "pesticideType": "土壌改良材（用土）",
+      "activeIngredients": [
+        "落ち葉（広葉樹の葉）を発酵・熟成させたもの",
+        "樹皮（製品によって含む）"
+      ],
+      "isRegisteredPesticide": false,
+      "agentKind": "化学剤",
+      "materialCategory": "農薬以外の資材",
+      "useIntent": "読み取れない",
+      "identified": true
+    },
+    "soilAssessment": {
+      "persistence": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "mobility": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "soilOrganisms": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません"
+      },
+      "aquaticRiskOnSpill": {
+        "level": "不明",
+        "detail": "農薬以外の資材のため、この項目は判定に使いません",
+        "labelWarning": "確認できず"
+      }
+    },
+    "reasons": [
+      "ひまし油かす（トウゴマ）を含むため。犬などが食べると重い中毒（リシン）を起こした例があり、住民やペットが通る共用スペースでは使いません",
+      "（AIの当初の見立て）農薬ではないため、成分の公開状況と使い方で判定した。落ち葉・樹皮由来の天然の土壌改良材で、毒物・劇物にあたらず、水生生物への強い注意書きもなく、ひまし油かすも含まず、防除もうたっていないため、使用NGの条件にどれも当てはまらず使用OK",
+      "（AIの当初の見立て）肥料分が少ないため、こぼれても川を富栄養化させる心配は化学肥料よりずっと小さい。ただし雨で流れ出た有機物が側溝に入らないよう、土に混ぜ込んで使う",
+      "（AIの当初の見立て）「腐葉土」は一般名で、製品によっては肥料や石灰などを加えたものもあるため、購入時に袋の原材料表示を確認する必要がある"
+    ],
+    "usage": {
+      "targetCropsAndPests": "",
+      "dilution": "",
+      "amountForPlot": "",
+      "timing": "",
+      "maxApplications": "",
+      "method": "",
+      "soilProtectionTips": [],
+      "spillPrevention": []
+    },
+    "alternatives": [],
+    "sources": [
+      {
+        "title": "マイナビ農業：腐葉土の使い方・成分",
+        "url": "https://agri.mynavi.jp/2022_12_29_213267"
+      },
+      {
+        "title": "マイナビ農業：腐葉土関連記事",
+        "url": "https://agri.mynavi.jp/2024_05_31_266073"
+      },
+      {
+        "title": "岡山県資料（用土の配合例）",
+        "url": "https://www.pref.okayama.jp/uploaded/life/423596_2723158_misc.pdf"
+      },
+      {
+        "title": "奈良県 ニュースレター（土づくり）",
+        "url": "https://www.pref.nara.jp/secure/144209/02_news_letter_20170922.pdf"
+      }
+    ],
+    "materialAssessment": {
+      "materialType": "土壌改良材・用土",
+      "disclosure": "主な成分のみ公表",
+      "origin": "植物・食品由来",
+      "dilution": "粒・固形・粉",
+      "poisonous": "該当しない",
+      "aquaticNotice": "注意なし",
+      "controlClaim": "うたっていない",
+      "detail": "腐葉土は落ち葉（製品によっては樹皮も）を堆積・発酵させた天然の有機物で、肥料分は少なく（表示例：窒素全量1.7%未満、りん酸全量0.3%未満、加里0.3%未満、原料は落葉と樹皮）、主に土の通気性・保水性を高める土壌改良材として使われる。毒物・劇物にあたる成分はなく、水生生物への注意書きもない。一般的な腐葉土は防除効果をうたっていない。ただし商品名「腐葉土」は一般名のため、購入する製品の袋の原材料表示（肥料・石灰・ひまし油かすなどの混ぜもの、防虫などの表示が無いか）を確認すること。"
+    },
+    "seasons": []
+  }
+}
