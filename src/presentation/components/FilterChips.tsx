@@ -12,7 +12,7 @@ function Chip({ label, count, pressed, onClick }: { label: string; count: number
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
-      className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm font-bold transition-colors duration-200 ${
+      className={`inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full border px-3 text-sm font-bold transition-colors duration-200 ${
         pressed ? "border-primary bg-primary text-white" : "border-line bg-white text-ink hover:border-primary/50"
       }`}
     >
@@ -26,7 +26,8 @@ function Chip({ label, count, pressed, onClick }: { label: string; count: number
 export function FilterChips({ state, counts, onChange }: { state: ListState; counts: FacetCounts; onChange: (next: ListState) => void }) {
   return (
     <div className="mt-3 space-y-2">
-      <div role="group" aria-label="判定で絞り込む" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="判定で絞り込む" className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5">
+        <span aria-hidden="true" className="w-full text-xs font-bold text-muted">判定で絞り込む</span>
         {VERDICT_KEYS.map((k: VerdictKey) => (
           <Chip
             key={k}
@@ -37,7 +38,8 @@ export function FilterChips({ state, counts, onChange }: { state: ListState; cou
           />
         ))}
       </div>
-      <div role="group" aria-label="用途で絞り込む" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="用途で絞り込む" className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5">
+        <span aria-hidden="true" className="w-full text-xs font-bold text-muted">用途で絞り込む</span>
         {PURPOSES.map((p: Purpose) => (
           <Chip
             key={p}
