@@ -14,7 +14,12 @@ import { RequestCard } from "@/presentation/components/RequestCard";
 import { Skeleton } from "@/presentation/components/Skeleton";
 import { ChevronLeft, ChevronRight, ExternalLink, Search, Sprout } from "@/presentation/components/icons";
 import { HttpError, fetchJson } from "@/presentation/fetch-json";
-import { filterEntries, findExactEntry } from "@/presentation/search";
+import { FilterChips } from "@/presentation/components/FilterChips";
+import {
+  DEFAULT_LIST_STATE, SORT_KEYS, SORT_LABEL, facetCounts, hasFilter, isPlainList, listEntries, listStateToSearch, parseListState,
+  QUERY_MAX, type ListState, type SortKey,
+} from "@/presentation/listing";
+import { findExactEntry } from "@/presentation/search";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 // 要望・感想アンケート（未設定ならリンクを出さない）
@@ -28,7 +33,7 @@ const idFromUrl = () => {
 
 export default function Home() {
   const [index, setIndex] = useState<IndexEntry[] | null>(null);
-  const [query, setQuery] = useState("");
+  const [list, setList] = useState<ListState>(DEFAULT_LIST_STATE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selected, setSelected] = useState<VerdictFile | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -45,9 +50,12 @@ export default function Home() {
       .catch((e) => setError(`判定データを読み込めませんでした（${e.message}）`));
   }, [reloadKey]);
 
-  // URL(?id=) と画面を同期（ブラウザの戻る/直リンク対応）
+  // URL(?id= と ?q=…&v=…&p=…&sort=…) と画面を同期（ブラウザの戻る/直リンク対応）
   useEffect(() => {
-    const sync = () => setSelectedId(idFromUrl());
+    const sync = () => {
+      setSelectedId(idFromUrl());
+      setList(parseListState(window.location.search));
+    };
     sync();
     setReady(true);
     window.addEventListener("popstate", sync);
@@ -82,16 +90,29 @@ export default function Home() {
     };
   }, [selectedId, reloadKey]);
 
-  const navigate = useCallback((id: string | null) => {
-    const url = id ? `?id=${encodeURIComponent(id)}` : window.location.pathname;
-    window.history.pushState(null, "", url);
-    setSelectedId(id);
-  }, []);
+  // 一覧の状態が変わったら URL に反映（履歴は増やさない。結果ページへ進んだあと「戻る」で同じ状態に戻れる）
+  useEffect(() => {
+    if (!ready || selectedId) return;
+    const url = window.location.pathname + listStateToSearch(list);
+    if (url !== window.location.pathname + window.location.search) window.history.replaceState(null, "", url);
+  }, [ready, selectedId, list]);
 
-  const results = useMemo(() => {
-    if (!index) return [];
-    return filterEntries(index, query);
-  }, [index, query]);
+  const navigate = useCallback(
+    (id: string | null) => {
+      // 一覧へ戻るときは、いまの検索・絞り込み・並べ替えを引き継ぐ
+      const url = id ? `?id=${encodeURIComponent(id)}` : window.location.pathname + listStateToSearch(list);
+      window.history.pushState(null, "", url);
+      setSelectedId(id);
+    },
+    [list],
+  );
+
+  const query = list.q;
+  const results = useMemo(() => (index ? listEntries(index, list) : []), [index, list]);
+  const counts = useMemo(() => facetCounts(index ?? [], list), [index, list]);
+  // 検索語だけにしたときの件数（0件の原因が絞り込みかどうかの判定）
+  const searchOnlyCount = useMemo(() => (index ? listEntries(index, { ...list, verdicts: [], purposes: [] }).length : 0), [index, list]);
+  const filtered = !isPlainList(list);
 
   const errorBox = error && (
     <div role="alert" className="rounded-2xl border border-danger/30 bg-danger-soft p-4 text-danger-strong">
@@ -168,11 +189,8 @@ export default function Home() {
               で使う農薬・園芸資材（活力剤・肥料など）が、土の生き物を守り、こぼれても近くの川・植栽・住民に影響しないかを、農林水産省の登録情報・専門機関のデータ・メーカーの公表情報をもとに判定しています。
             </p>
 
-            {/* まだ判定されていない商品 → リクエスト（常に見える位置に） */}
-            <RequestCard query={query.trim()} exact={index ? findExactEntry(index, query) : null} onOpen={navigate} />
-
             <label htmlFor="q" className="mt-6 mb-1.5 block text-sm font-bold">
-              商品名で探す
+              さがす
             </label>
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-muted" />
@@ -181,26 +199,52 @@ export default function Home() {
                 type="search"
                 enterKeyHint="search"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="商品名で絞り込み（例：ロハピ）"
+                onChange={(e) => setList((l) => ({ ...l, q: e.target.value }))}
+                placeholder="商品名・成分・作物・虫の名前など（例：ロハピ、トマト アブラムシ）"
                 autoComplete="off"
-                maxLength={60}
+                maxLength={QUERY_MAX}
                 className="h-13 w-full rounded-2xl border border-line bg-white pr-4 pl-11 text-base outline-none focus:border-primary focus:ring-4 focus:ring-primary/15"
               />
             </div>
 
+            {index && <FilterChips state={list} counts={counts} onChange={setList} />}
+
+            {/* 入力が判定済みの商品名と同じなら、結果へ案内する */}
+            {index && findExactEntry(index, query) && (
+              <RequestCard query={query.trim()} exact={findExactEntry(index, query)} onOpen={navigate} />
+            )}
+
             <div className="mt-4">{errorBox}</div>
 
-            {/* 検索中は出さない（主役は検索と判定） */}
-            {index && !query && <SeasonalPicks index={index} onOpen={navigate} />}
+            {/* 検索中・絞り込み中は出さない（主役は検索と判定） */}
+            {index && !filtered && <SeasonalPicks index={index} onOpen={navigate} />}
 
             {!index && !error && <Skeleton list />}
 
             {index && results.length > 0 && (
               <>
-                <h2 className="mt-8 mb-2 text-base font-bold">
-                  判定済みの商品<span className="ml-1 font-normal text-muted">（{results.length}件）</span>
-                </h2>
+                <div className="mt-8 mb-2 flex items-center justify-between gap-3">
+                  <h2 className="text-base font-bold">
+                    判定済みの商品
+                    <span className="ml-1 font-normal text-muted">
+                      （{filtered ? `全${index.length}件中${results.length}件` : `${results.length}件`}）
+                    </span>
+                  </h2>
+                  <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted">
+                    並べ替え
+                    <select
+                      value={list.sort}
+                      onChange={(e) => setList((l) => ({ ...l, sort: e.target.value as SortKey }))}
+                      className="min-h-11 cursor-pointer rounded-xl border border-line bg-white px-2 text-sm font-bold text-ink"
+                    >
+                      {SORT_KEYS.map((k) => (
+                        <option key={k} value={k}>
+                          {SORT_LABEL[k]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
                 <ul className="space-y-2">
                   {results.map((e) => (
                     <li key={e.id}>
@@ -228,16 +272,42 @@ export default function Home() {
               </>
             )}
 
-            {index && index.length === 0 && !query && (
-              <p className="rounded-2xl border border-dashed border-line px-4 py-5 text-center text-sm text-muted">
-                まだ判定済みの商品はありません。上のボタンからリクエストできます。
-              </p>
+            {/* 判定済みの商品に無いとき、判定のリクエストへ案内する */}
+            {index && results.length > 0 && !findExactEntry(index, query) && (
+              <RequestCard query={query.trim()} exact={null} onOpen={navigate} />
             )}
 
-            {index && results.length === 0 && (index.length > 0 || query) && (
-              <p className="rounded-2xl border border-dashed border-line px-4 py-5 text-center text-sm text-muted">
-                「{query}」はまだ判定されていません。上のボタンからリクエストできます。
-              </p>
+            {index && index.length === 0 && (
+              <>
+                <p className="rounded-2xl border border-dashed border-line px-4 py-5 text-center text-sm text-muted">
+                  まだ判定済みの商品はありません。下のボタンからリクエストできます。
+                </p>
+                <RequestCard query="" exact={null} onOpen={navigate} />
+              </>
+            )}
+
+            {index && index.length > 0 && results.length === 0 && (
+              <>
+                <p role="status" className="mt-6 rounded-2xl border border-dashed border-line px-4 py-5 text-center">
+                  {query.trim() && searchOnlyCount === 0 ? (
+                    <>
+                      <span className="font-bold break-words">「{query.trim()}」</span>は判定済みの商品にありません
+                    </>
+                  ) : (
+                    <span className="font-bold">この条件に合う判定済みの商品はありません</span>
+                  )}
+                  {hasFilter(list) && (
+                    <button
+                      type="button"
+                      onClick={() => setList((l) => ({ ...l, verdicts: [], purposes: [] }))}
+                      className="mx-auto mt-3 flex min-h-11 cursor-pointer items-center rounded-xl border border-primary px-4 text-sm font-bold text-primary"
+                    >
+                      条件をクリア
+                    </button>
+                  )}
+                </p>
+                <RequestCard query={query.trim()} exact={null} onOpen={navigate} />
+              </>
             )}
           </>
         )}
