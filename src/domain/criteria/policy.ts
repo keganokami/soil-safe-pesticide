@@ -111,11 +111,13 @@ export const CASTOR_RE = /ひまし|ヒマシ|蓖麻|トウゴマ|唐胡麻|cast
 export const SLAKED_LIME_RE = /消石灰|生石灰|水酸化カルシウム|酸化カルシウム/;
 
 /** 「含まない」「不使用」など、成分が入っていないことを述べる言い方 */
-const NEGATION_RE = /含まない|含まず|含まれ(て)?(い)?ない|含まれていません|含みません|不使用|使用していない|使っていない|無添加|なし|無し|ではない|ありません|見当たら/;
+const NEGATION_RE = /含まない|含まず|含まれず|確認され(ない|なかった|ません)|記載(は|が)?(無|な)|含まれ(て)?(い)?ない|含まれていません|含みません|不使用|使用していない|使っていない|無添加|なし|無し|ではない|ありません|見当たら/;
 
-/** 製品名・成分・種類・評価の詳細を、読点・句点・空白などで区切った語句のうち、否定の言い方を含まないものだけを返す */
+/** 製品名・成分・種類を、読点・句点・空白などで区切った語句のうち、否定の言い方を含まないものだけを返す */
 function ingredientPhrases(v: Verdict): string[] {
-  const text = [v.product.name, ...v.product.activeIngredients, v.product.pesticideType, v.materialAssessment?.detail].filter(Boolean).join("\n");
+  // 評価の詳細（文章）は「ひまし油かすは含まれず」「含むという記載は確認されませんでした」など否定や一般論を書きやすく誤検出するため、
+  // 製品名・成分・種類だけを見る（ひまし油かすを含むなら成分に書くようAIに指示している）
+  const text = [v.product.name, ...v.product.activeIngredients, v.product.pesticideType].filter(Boolean).join("\n");
   return text.split(/[、。，．,.;；\n\s／/]+/).filter((t) => t && !NEGATION_RE.test(t));
 }
 
