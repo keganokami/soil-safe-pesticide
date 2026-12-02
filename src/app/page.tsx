@@ -190,7 +190,7 @@ export default function Home() {
             </p>
 
             <label htmlFor="q" className="mt-6 mb-1.5 block text-sm font-bold">
-              さがす
+              商品名や、虫・作物の名前で探す
             </label>
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-muted" />
@@ -200,12 +200,21 @@ export default function Home() {
                 enterKeyHint="search"
                 value={query}
                 onChange={(e) => setList((l) => ({ ...l, q: e.target.value }))}
-                placeholder="商品名・成分・作物・虫の名前など（例：ロハピ、トマト アブラムシ）"
+                placeholder="例：ロハピ、トマト アブラムシ"
                 autoComplete="off"
                 maxLength={QUERY_MAX}
                 className="h-13 w-full rounded-2xl border border-line bg-white pr-4 pl-11 text-base outline-none focus:border-primary focus:ring-4 focus:ring-primary/15"
               />
             </div>
+
+            {index && index.length > 0 && (
+              <p className="mt-1.5 text-xs text-muted">
+                見つからないときは
+                <a href="#request" className="ml-1 font-bold text-primary underline underline-offset-2">
+                  判定をリクエスト
+                </a>
+              </p>
+            )}
 
             {index && <FilterChips state={list} counts={counts} onChange={setList} />}
 
@@ -274,7 +283,7 @@ export default function Home() {
 
             {/* 判定済みの商品に無いとき、判定のリクエストへ案内する */}
             {index && results.length > 0 && !findExactEntry(index, query) && (
-              <RequestCard query={query.trim()} exact={null} onOpen={navigate} />
+              <div id="request" className="scroll-mt-4"><RequestCard query={query.trim()} exact={null} onOpen={navigate} /></div>
             )}
 
             {index && index.length === 0 && (
@@ -306,7 +315,7 @@ export default function Home() {
                     </button>
                   )}
                 </p>
-                <RequestCard query={query.trim()} exact={null} onOpen={navigate} />
+                <div id="request" className="scroll-mt-4"><RequestCard query={query.trim()} exact={null} onOpen={navigate} /></div>
               </>
             )}
           </>
