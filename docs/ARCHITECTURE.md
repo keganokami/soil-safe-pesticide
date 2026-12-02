@@ -28,6 +28,8 @@ src/
     request.ts       リクエストの契約: 項目名・ラベル・受付コメント・商品名検査・Issue本文の取り込み・回数制限
     published.ts     公開JSONの契約: IndexEntry / VerdictFile・ID_RE・検査関数・isFreshVerdict・toIndexEntry
     season.ts        おすすめの時期（seasonOf・normalizeSeasons・finalizeSeasons。使用NG・判定不能では空）。純粋関数
+    purpose.ts       用途の区分（虫・病気・雑草・肥料・土づくり・その他）: purposeOf（登録情報の「用途」などから決定的に導く）・purposesOf
+    keywords.ts      index.json の検索用の語 keywordsOf（有効成分・資材の種類・用途・適用表の作物名と病害虫名。括弧書きを落とし40語まで）
     display.ts       VERDICT_LABEL・cautionsHeading・isStaleCriteria・toResidentWording、資材の区分の表示（categoryOf・isPesticideSide・materialBadgeOf・NON_PESTICIDE_INTRO）
     criteria/
       version.ts     CRITERIA_VERSION
@@ -48,8 +50,10 @@ src/
   presentation/      React / Next の部品。domain と presentation だけを import
     components/      Result・RequestCard・MaterialBadge（区分の目印）・Basis（判定の根拠欄）・CriteriaTabs（判定基準の2タブ）など
     seasonal.ts      トップの「今の時期」欄の絞り込み（seasonalPicks。季節・判定で絞り、最大8件）
+    search.ts        検索（表記ゆれの吸収・複数語の AND・keywords と用途の区分での一致・一致の強さ）。純粋関数
+    listing.ts       トップの一覧の状態: 絞り込み（判定・用途）・並べ替え・チップの件数・URL のクエリ（?q=&v=&p=&sort=）との相互変換。純粋関数
     tabs.ts          nextTab（タブのキー操作。純粋関数）
-    fetch-json.ts, search.ts, request-url.ts, format.ts
+    fetch-json.ts, request-url.ts, format.ts
   app/               Next の app router（presentation の一部）
 scripts/             実行の入口（composition root）。.mts を tsx で実行
 test/                node:test + tsx。何でも import してよい
