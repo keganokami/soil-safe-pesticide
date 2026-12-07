@@ -12,7 +12,7 @@ export const SPECIFIC_MATERIAL_RE = /食酢|穀物酢|醸造酢|米酢|重曹|�
 /** 木酢液など、特定防除資材の指定が国で保留されている資材 */
 export const PENDING_MATERIAL_RE = /木酢|竹酢|籾殻酢|もみ殻酢|もみがら酢/;
 /** 製品名・種類に、殺す・駆除する・成長を調整する効果をうたう語がある（防虫・虫よけ・抗菌などの語は含めない。第10版） */
-export const KILL_CLAIM_TEXT_RE = /殺虫|殺菌|殺ダニ|殺線虫|除草|草枯|駆除|退治|植物成長調整|成長調整剤/;
+export const KILL_CLAIM_TEXT_RE = /殺虫|殺菌|殺ダニ|殺線虫|除草|草枯|草を枯|枯らす|雑草.{0,4}(枯|退治|撲滅|根絶|ストップ)|駆除|退治|植物成長調整|成長調整剤/;
 /** 利用者の「使いたい作物・困っている虫や病気」欄に、防除の目的が読み取れる */
 export const CONTROL_INTENT_RE = /虫|病|カビ|かび|アブラムシ|ダニ|ナメクジ|ヨトウ|うどんこ|べと|さび病|防除|予防|よけ|除け|忌避|退治|駆除|殺|雑草|除草|草取り|草むしり|草を枯|草枯|枯らしたい|枯らす|防草|草対策|草を(抜|取|減|なく)|草が生え|生えないように/;
 
@@ -44,6 +44,8 @@ export function classifyMaterial(
   if (claims) return result("防除をうたう未登録品"); // ④
   if (pending || ai === "指定保留資材") return result("指定保留資材"); // ⑤
   if (ai === "農薬以外の資材") return result("農薬以外の資材"); // ⑥
+  // ⑥の2 AI が未登録品としても、うたい文句が虫よけ・抗菌などだけなら農薬以外の資材（殺す効果をうたうものは④で未登録品）
+  if (ai === "防除をうたう未登録品" && normalizeControlClaim(v.materialAssessment?.controlClaim) === "虫よけ・抗菌などのみ") return result("農薬以外の資材");
   // ⑦ 区分が分からないものは厳しいほう。AI が農薬と申告したのに登録を確認できないものは、その旨の理由にする
   return result("防除をうたう未登録品", ai === "農薬" ? { claimedPesticide: true } : { unclassified: true });
 }
