@@ -23,6 +23,7 @@ import {
   PESTICIDE_KINDS_NOTE,
   PREREQUISITES,
   R_CLAIM,
+  MATERIAL_REPEL_UNVERIFIED_REASON,
   R_PENDING,
   READY_TO_USE_CAUTIONS,
   READY_TO_USE_DEF,
@@ -246,7 +247,10 @@ function NonPesticidePanel() {
         <h2 id="np-claim" className="text-lg font-bold">防除をうたう製品と、木酢液などの扱い</h2>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed">
           <li>
-            <strong>防除をうたう未登録品</strong>（農薬登録が無いのに、虫よけ・病気予防・殺菌・成長調整などをうたう製品）は使用NGです。理由: {R_CLAIM}。
+            <strong>防除をうたう未登録品</strong>（農薬登録が無いのに、殺虫・殺菌・除草・駆除・成長調整など、殺す・駆除する・成長を調整する効果をうたう製品）は使用NGです。理由: {R_CLAIM}。
+          </li>
+          <li>
+            <strong>虫よけ・抗菌・免疫（植物を丈夫にする）程度</strong>のうたい文句で、殺す効果をうたわないものは、農薬以外の資材として判定します。ただし、国内のメーカー・販売元（日本の公式サイトや正規の販売）か、品質を保証する表示（肥料の登録・届出、有機JAS適合資材など）が確認できなければ使用NGです。理由: {MATERIAL_REPEL_UNVERIFIED_REASON}。使用OKのときは、「殺虫剤・殺菌剤ではありません。虫や病気が出たときの対策には使えません」を必ず守ることの先頭に入れます。
           </li>
           <li>
             <strong>木酢液・竹酢液など</strong>: {PENDING_MATERIAL_NOTE}
