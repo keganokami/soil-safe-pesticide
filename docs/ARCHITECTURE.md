@@ -111,7 +111,7 @@ generate.yml（週次）→ generate.mts（ONLY / FORCE は任意）
 1. `classifyMaterial` が資材の区分（農薬・特定防除資材・防除をうたう未登録品・指定保留資材・農薬以外の資材）と、使いたい目的（`ctx.crops` の補足から）をコードで決め直し、`product.materialCategory` / `useIntent` を上書きする（AI の申告は参考。FAMIC の登録情報があれば必ず農薬、迷ったら厳しいほう）
 2. 区分ごとにルールを振り分ける（`ruleOutcome`）
    - 農薬・特定防除資材: 第6版のルール（`pesticideRuleOutcome`）。順は `VERDICT_RULES`（categorical-ng → undeterminable → data-ng → permit → conditional）。ラベルの区分で川への影響の level を補正する（`syncLabelLevel`）
-   - 防除をうたう未登録品: 使用NG（`R_CLAIM`）
+   - 防除をうたう未登録品（殺虫・殺菌などをうたうもの）: 使用NG（`R_CLAIM`）。虫よけ・抗菌などのみは農薬以外の資材として、国内メーカーか品質マークを条件に判定する（第10版）
    - 指定保留資材: 目的が病害虫対策なら使用NG（`R_PENDING`）、それ以外は農薬以外の簡易基準
    - 農薬以外の資材: 簡易基準（`materialRuleOutcome`。毒物・劇物とラベルの強い注意は使用NG、成分非公表は判定不能、そのまま使う低濃度は使用OK、薄めて使う・粒固形粉は条件付きOK）。川・土の評価は使わない
 3. AI の判定より厳しい区分のときだけ直す。コードが緩める方向に直すことはない
