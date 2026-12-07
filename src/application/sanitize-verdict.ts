@@ -2,7 +2,7 @@
 import { isObj, isStr, isStrArr } from "../domain/guards";
 import { cleanText, findNgWord, isSafeUrl } from "../domain/text";
 import {
-  RISK_AXIS_KEYS, isAgentKind, isAquaticNotice, isControlClaim, isDilution, isDisclosure, isLabelWarning, isLevel, isMaterialCategory,
+  RISK_AXIS_KEYS, isAgentKind, isAquaticNotice, isMaker, isQualityMark, normalizeControlClaim, isDilution, isDisclosure, isLabelWarning, isLevel, isMaterialCategory,
   isMaterialType, isOrigin, isPoisonStatus, isSeason, isUseIntent, isVerdictKind, SEASON_NOTE_MAX,
   type Assessment, type MaterialAssessment, type RiskAxisKey, type SeasonNote, type Verdict,
 } from "../domain/verdict";
@@ -16,7 +16,7 @@ export type SanitizeResult = { ok: true; verdict: Verdict } | { ok: false; reaso
  * 農薬以外の資材の評価。無い・オブジェクトでなければ付けない（農薬には無い）。
  * 値が不正・欠落なら安全側の既定値にする（非公表・不明・確認できず。判定不能か条件付きOKになり、使用OKにはならない）
  */
-function materialAssessmentOf(raw: unknown, t: (s: unknown, n: number) => string): MaterialAssessment | undefined {
+function materialAssessmentOf(raw: unknown, t: (s: unknown, n: number) => string, mode: SanitizeMode): MaterialAssessment | undefined {
   if (!isObj(raw)) return undefined;
   return {
     materialType: isMaterialType(raw.materialType) ? raw.materialType : "その他",
@@ -25,7 +25,10 @@ function materialAssessmentOf(raw: unknown, t: (s: unknown, n: number) => string
     dilution: isDilution(raw.dilution) ? raw.dilution : "不明",
     poisonous: isPoisonStatus(raw.poisonous) ? raw.poisonous : "不明",
     aquaticNotice: isAquaticNotice(raw.aquaticNotice) ? raw.aquaticNotice : "確認できず",
-    controlClaim: isControlClaim(raw.controlClaim) ? raw.controlClaim : "不明",
+    controlClaim: normalizeControlClaim(raw.controlClaim),
+    // 第10版の項目。生成直後は欠けたら安全側（確認できない・なし）、公開済みの古いデータは無いまま
+    ...(isMaker(raw.maker) ? { maker: raw.maker } : mode === "generated" ? { maker: "確認できない" as const } : {}),
+    ...(isQualityMark(raw.qualityMark) ? { qualityMark: raw.qualityMark } : mode === "generated" ? { qualityMark: "なし" as const } : {}),
     detail: t(raw.detail, 800),
   };
 }
@@ -110,7 +113,7 @@ export function sanitizeVerdict(raw: unknown, mode: SanitizeMode): SanitizeResul
       .slice(0, 20)
       .map((s) => ({ title: t(s.title, 200), url: s.url as string })),
   };
-  const ma = materialAssessmentOf(v.materialAssessment, t);
+  const ma = materialAssessmentOf(v.materialAssessment, t, mode);
   if (ma) out.materialAssessment = ma;
   // おすすめの時期。生成直後は無ければ空、公開前の再検査は古いデータの形を変えない（使用NG・判定不能では空に）
   const seasons = seasonsOf(v.seasons, t) ?? (mode === "generated" ? [] : undefined);

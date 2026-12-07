@@ -108,5 +108,5 @@ test("第9版: スキーマ・プロンプト・版", () => {
   assert.ok(s.required.includes("seasons"));
   assert.deepEqual(s.properties.seasons.items.properties.season.enum, [...SEASONS]);
   assert.ok(SYSTEM_PROMPT.includes("seasons"));
-  assert.equal(CRITERIA_VERSION, 9);
+  assert.equal(CRITERIA_VERSION, 10);
 });

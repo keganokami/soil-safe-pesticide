@@ -40,7 +40,10 @@ test("published output equals the fixture for data that already has labelWarning
     const f = loadFixture(id);
     const pub = sanitizeVerdict(f.verdict, "published");
     assert.ok(pub.ok);
-    assert.deepEqual(pub.verdict, f.verdict, id);
+    // 古い「うたっている」は読み込み時に「殺虫・殺菌などをうたう」にそろえる（第10版）
+    const expected = clone(f.verdict);
+    if ((expected.materialAssessment?.controlClaim as string) === "うたっている") expected.materialAssessment!.controlClaim = "殺虫・殺菌などをうたう";
+    assert.deepEqual(pub.verdict, expected, id);
   }
 });
 

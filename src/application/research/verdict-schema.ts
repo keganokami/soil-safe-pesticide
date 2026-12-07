@@ -1,5 +1,5 @@
 import {
-  AGENT_KINDS, AQUATIC_NOTICES, CONTROL_CLAIMS, DILUTIONS, DISCLOSURES, LABEL_WARNINGS, LEVELS, MATERIAL_CATEGORIES, MATERIAL_TYPES, ORIGINS,
+  AGENT_KINDS, AQUATIC_NOTICES, CONTROL_CLAIMS, MAKERS, QUALITY_MARKS, DILUTIONS, DISCLOSURES, LABEL_WARNINGS, LEVELS, MATERIAL_CATEGORIES, MATERIAL_TYPES, ORIGINS,
   POISON_STATUSES, SEASONS, SEASON_NOTE_MAX, USE_INTENTS, VERDICT_KINDS,
 } from "../../domain/verdict";
 
@@ -64,7 +64,7 @@ export const VERDICT_JSON_SCHEMA = {
       type: "object",
       additionalProperties: false,
       description: "農薬以外の資材の評価。農薬・特定防除資材・防除をうたう未登録品でも、分かる範囲で埋める（分からない項目は「不明」「確認できず」「非公表」）",
-      required: ["materialType", "disclosure", "origin", "dilution", "poisonous", "aquaticNotice", "controlClaim", "detail"],
+      required: ["materialType", "disclosure", "origin", "dilution", "poisonous", "aquaticNotice", "controlClaim", "maker", "qualityMark", "detail"],
       properties: {
         materialType: { type: "string", enum: [...MATERIAL_TYPES], description: "資材の種類。当てはまらなければ「その他」" },
         disclosure: { type: "string", enum: [...DISCLOSURES], description: "成分の公開状況" },
@@ -72,7 +72,9 @@ export const VERDICT_JSON_SCHEMA = {
         dilution: { type: "string", enum: [...DILUTIONS], description: "使い方の型。粒・固形・粉は「粒・固形・粉」" },
         poisonous: { type: "string", enum: [...POISON_STATUSES], description: "毒物及び劇物取締法の毒物・劇物に該当するか" },
         aquaticNotice: { type: "string", enum: [...AQUATIC_NOTICES], description: "ラベルの水生生物への注意書き" },
-        controlClaim: { type: "string", enum: [...CONTROL_CLAIMS], description: "ラベル・メーカーの説明で防除・成長調整をうたっているか" },
+        controlClaim: { type: "string", enum: [...CONTROL_CLAIMS], description: "ラベル・メーカーのうたい文句。殺す・駆除する・成長調整は「殺虫・殺菌などをうたう」、防虫・虫よけ・抗菌・免疫程度は「虫よけ・抗菌などのみ」" },
+        maker: { type: "string", enum: [...MAKERS], description: "日本のメーカー・販売元の公式サイト、または国内の正規の販売を確認できるか" },
+        qualityMark: { type: "string", enum: [...QUALITY_MARKS], description: "肥料の登録・届出、有機JAS適合資材など品質を保証するマークの有無" },
         detail: { type: "string", description: "根拠（成分表示・ラベルの文言・肥料の登録番号など）" },
       },
     },

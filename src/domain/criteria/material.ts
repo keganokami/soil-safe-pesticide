@@ -1,18 +1,18 @@
 // 資材の区分の決定（純粋関数）。区分はラベル・メーカーのうたい文句でコードが決め直す。
 // 安全側のルール（緩めない）:
 //  - FAMIC の登録情報があれば必ず「農薬」
-//  - うたい文句・語があれば「防除をうたう未登録品」
+//  - 殺す・駆除する・成長を調整するうたい文句・語があれば「防除をうたう未登録品」
 //  - 特定防除資材の申告は、成分や種類が合わなければ認めない
 //  - 目的は、どちらかが「病害虫対策」なら「病害虫対策」
 //  - 区分が分からなければ「防除をうたう未登録品」
 import { type PesticideDetail } from "../registration";
-import type { MaterialCategory, UseIntent, Verdict } from "../verdict";
+import { normalizeControlClaim, type MaterialCategory, type UseIntent, type Verdict } from "../verdict";
 
 export const SPECIFIC_MATERIAL_RE = /食酢|穀物酢|醸造酢|米酢|重曹|炭酸水素ナトリウム|次亜塩素酸水|エチレン|天敵/;
 /** 木酢液など、特定防除資材の指定が国で保留されている資材 */
 export const PENDING_MATERIAL_RE = /木酢|竹酢|籾殻酢|もみ殻酢|もみがら酢/;
-/** 製品名・種類に防除・成長調整をうたう語がある */
-export const CONTROL_CLAIM_TEXT_RE = /殺虫|殺菌|殺ダニ|防虫|虫よけ|虫除け|虫よせ付けない|忌避|防除|除草|草枯|雑草|病害虫|害虫|病気予防|病気を防|防カビ|植物成長調整/;
+/** 製品名・種類に、殺す・駆除する・成長を調整する効果をうたう語がある（防虫・虫よけ・抗菌などの語は含めない。第10版） */
+export const KILL_CLAIM_TEXT_RE = /殺虫|殺菌|殺ダニ|殺線虫|除草|草枯|駆除|退治|植物成長調整|成長調整剤/;
 /** 利用者の「使いたい作物・困っている虫や病気」欄に、防除の目的が読み取れる */
 export const CONTROL_INTENT_RE = /虫|病|カビ|かび|アブラムシ|ダニ|ナメクジ|ヨトウ|うどんこ|べと|さび病|防除|予防|よけ|除け|忌避|退治|駆除|殺|雑草|除草|草取り|草むしり|草を枯|草枯|枯らしたい|枯らす|防草|草対策|草を(抜|取|減|なく)|草が生え|生えないように/;
 
@@ -35,7 +35,7 @@ export function classifyMaterial(
   const ai = p.materialCategory;
   const kindText = [p.pesticideType, ...p.activeIngredients].join(" ");
   const nameText = [p.name, p.pesticideType].join(" ");
-  const claims = v.materialAssessment?.controlClaim === "うたっている" || CONTROL_CLAIM_TEXT_RE.test(nameText);
+  const claims = normalizeControlClaim(v.materialAssessment?.controlClaim) === "殺虫・殺菌などをうたう" || KILL_CLAIM_TEXT_RE.test(nameText);
   const specific = SPECIFIC_MATERIAL_RE.test(kindText);
   const pending = PENDING_MATERIAL_RE.test([p.name, kindText].join(" "));
   // ② 登録農薬と確認されている（AI の区分がどうでも農薬）。番号があるだけでは農薬にしない（登録の確認は FAMIC の引き直しで行う）
