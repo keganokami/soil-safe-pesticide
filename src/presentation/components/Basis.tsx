@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { toResidentWording } from "@/domain/display";
-import type { Verdict } from "@/domain/verdict";
+import { normalizeControlClaim, type Verdict } from "@/domain/verdict";
 import { LEVEL_STYLE } from "./verdict-style";
 
 /** 農薬・特定防除資材の根拠: 川・土への影響評価 */
@@ -47,6 +47,7 @@ const TONE: Record<Tone, string> = {
 export function MaterialBasis({ v }: { v: Verdict }) {
   const m = v.materialAssessment;
   if (!m) return <p className="text-sm text-stone-700">根拠の情報がありません。</p>;
+  const claim = normalizeControlClaim(m.controlClaim);
   const items: { title: string; chips: { text: string; tone: Tone }[] }[] = [
     {
       title: "成分の公開状況",
@@ -57,9 +58,21 @@ export function MaterialBasis({ v }: { v: Verdict }) {
       ],
     },
     {
-      title: "防除をうたっていないか",
-      chips: [{ text: m.controlClaim, tone: m.controlClaim === "うたっていない" ? "good" : m.controlClaim === "うたっている" ? "bad" : "warn" }],
+      title: "うたい文句",
+      chips: [{ text: claim, tone: claim === "うたっていない" ? "good" : claim === "殺虫・殺菌などをうたう" ? "bad" : "warn" }],
     },
+    // 第10版の項目。古いデータに無ければ出さない
+    ...(m.maker || m.qualityMark
+      ? [
+          {
+            title: "国内のメーカー・販売元と品質の表示",
+            chips: [
+              ...(m.maker ? [{ text: `国内のメーカー・販売元: ${m.maker}`, tone: (m.maker === "国内で確認できる" ? "good" : "warn") as Tone }] : []),
+              ...(m.qualityMark ? [{ text: `品質を保証する表示: ${m.qualityMark}`, tone: (m.qualityMark === "あり" ? "good" : "neutral") as Tone }] : []),
+            ],
+          },
+        ]
+      : []),
     {
       title: "薄め方・こぼれの注意",
       chips: [
