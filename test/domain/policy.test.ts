@@ -152,9 +152,9 @@ const synth = (over: (v: Verdict) => void, verdict: Verdict["verdict"] = "条件
 test("16, 17: unregistered products", () => {
   const v = synth((x) => {
     x.product.isRegisteredPesticide = false;
-    x.product.name = "虫よけハーブスプレー";
+    x.product.name = "殺虫ハーブスプレー";
     x.product.activeIngredients = [];
-    x.product.pesticideType = "忌避剤";
+    x.product.pesticideType = "殺虫剤";
   });
   const d = decideVerdict(null, v);
   assert.equal(d.verdict.verdict, "不可");

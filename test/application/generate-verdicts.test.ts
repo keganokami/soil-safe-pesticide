@@ -333,7 +333,7 @@ test("プロンプトとスキーマ: 区分・目的・農薬以外の評価・
   const s = VERDICT_JSON_SCHEMA as unknown as { required: string[]; properties: { product: { required: string[] }; materialAssessment: { required: string[] } } };
   assert.ok(s.required.includes("materialAssessment"));
   for (const k of ["materialCategory", "useIntent", "identified"]) assert.ok(s.properties.product.required.includes(k));
-  assert.equal(s.properties.materialAssessment.required.length, 8);
+  assert.equal(s.properties.materialAssessment.required.length, 10);
 });
 
 test("対象判定ゲート: 農薬以外の園芸資材を受け付け、人の虫よけ・家庭用殺虫剤は対象外", () => {

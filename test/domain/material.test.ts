@@ -48,9 +48,14 @@ test("classifyMaterial: 区分の表", () => {
   assert.equal(cat(mk(() => {})), "防除をうたう未登録品");
   assert.equal(cat(mk(() => {}, "農薬")), "防除をうたう未登録品"); // 登録品と言うが登録の裏付けが無い
   // うたい文句の語・申告があれば、AIが農薬以外と言っても未登録品
-  assert.equal(cat(mk((v) => (v.product.name = "虫よけスプレー"), "農薬以外の資材")), "防除をうたう未登録品");
+  assert.equal(cat(mk((v) => (v.product.name = "殺虫スプレー"), "農薬以外の資材")), "防除をうたう未登録品");
   assert.equal(cat(mk((v) => (v.product.pesticideType = "殺菌剤"), "農薬以外の資材")), "防除をうたう未登録品");
-  assert.equal(cat(mk((v) => (v.materialAssessment = { ...fx("01").materialAssessment!, controlClaim: "うたっている" }), "農薬以外の資材")), "防除をうたう未登録品");
+  assert.equal(cat(mk((v) => (v.materialAssessment = { ...fx("01").materialAssessment!, controlClaim: "殺虫・殺菌などをうたう" }), "農薬以外の資材")), "防除をうたう未登録品");
+  // 第9版までの「うたっている」は、殺虫・殺菌などをうたうとして扱う（安全側）
+  assert.equal(cat(mk((v) => (v.materialAssessment = { ...fx("01").materialAssessment!, controlClaim: "うたっている" as never }), "農薬以外の資材")), "防除をうたう未登録品");
+  // 虫よけ・抗菌などは農薬以外の資材のまま（製品名にあっても未登録品にしない）
+  for (const w of ["虫よけスプレー", "抗菌ミスト", "防カビ液", "忌避液", "病気予防の活力液"]) assert.equal(cat(mk((v) => (v.product.name = w), "農薬以外の資材")), "農薬以外の資材", w);
+  for (const w of ["除草スプレー", "駆除剤", "退治スプレー", "殺ダニ液", "成長調整剤"]) assert.equal(cat(mk((v) => (v.product.name = w), "農薬以外の資材")), "防除をうたう未登録品", w);
   // 登録農薬（FAMICに載らなかったが、AIが登録番号つきで確認）
   assert.equal(cat(mk((v) => (v.product.isRegisteredPesticide = true), "農薬")), "農薬");
   // 特定防除資材: 成分・種類が合うときだけ
@@ -129,7 +134,7 @@ test("decideVerdict: そのまま使う液肥は使用OKのまま（上げも下
 
 test("decideVerdict: AIが農薬以外と誤申告した虫よけは使用NG（R_CLAIM）", () => {
   const v = setKind(setCategory(fx("04"), "農薬以外の資材"), "許可");
-  v.materialAssessment!.controlClaim = "うたっている";
+  v.materialAssessment!.controlClaim = "殺虫・殺菌などをうたう";
   const d = decideVerdict(null, v);
   assert.equal(d.verdict.verdict, "不可");
   assert.equal(d.override?.reason, R_CLAIM);

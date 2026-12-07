@@ -7,7 +7,7 @@ import { REGISTRATION_NUMBER_PATTERN, type PesticideDetail } from "./registratio
 import { normalizeSeasons } from "./season";
 import { cleanText } from "./text";
 import {
-  LABEL_WARNINGS, isAgentKind, isAquaticNotice, isControlClaim, isDilution, isDisclosure, isMaterialCategory, isMaterialType, isOrigin,
+  LABEL_WARNINGS, isAgentKind, isAquaticNotice, isControlClaim, isMaker, isQualityMark, isDilution, isDisclosure, isMaterialCategory, isMaterialType, isOrigin,
   isPoisonStatus, isSeason, isUseIntent, LEVELS, RISK_AXIS_KEYS, USAGE_LIST_KEYS, USAGE_TEXT_KEYS, VERDICT_KINDS, type MaterialCategory, type MaterialType, type SeasonNote, type Verdict, type VerdictKind } from "./verdict";
 
 /** public/data/index.json の1行 */
@@ -109,7 +109,8 @@ export function isIndexEntry(e: unknown): e is IndexEntry {
 export function isMaterialAssessment(m: unknown): boolean {
   return (
     isObj(m) && isMaterialType(m.materialType) && isDisclosure(m.disclosure) && isOrigin(m.origin) && isDilution(m.dilution) &&
-    isPoisonStatus(m.poisonous) && isAquaticNotice(m.aquaticNotice) && isControlClaim(m.controlClaim) && isStr(m.detail)
+    isPoisonStatus(m.poisonous) && isAquaticNotice(m.aquaticNotice) && isControlClaim(m.controlClaim) &&
+    (m.maker === undefined || isMaker(m.maker)) && (m.qualityMark === undefined || isQualityMark(m.qualityMark)) && isStr(m.detail)
   );
 }
 

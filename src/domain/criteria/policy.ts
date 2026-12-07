@@ -3,11 +3,11 @@
 import { isPesticideSide } from "../display";
 import { NON_SPRAY_FORMULATION_RE, formulationOf, isDilutedProduct, isReadyToUseSpray, type PesticideDetail } from "../registration";
 import { finalizeSeasons } from "../season";
-import { EMPTY_USAGE, REQUIRED_AXIS_KEYS, isUsable, type Verdict, type VerdictKind } from "../verdict";
+import { EMPTY_USAGE, REQUIRED_AXIS_KEYS, isUsable, normalizeControlClaim, type MaterialAssessment, type Verdict, type VerdictKind } from "../verdict";
 import { classifyMaterial, SPECIFIC_MATERIAL_RE } from "./material";
 import {
   DILUTION_CAUTIONS, LIME_CAUTION, MATERIAL_DILUTION_CAUTIONS, MATERIAL_SOLID_CAUTIONS,
-  MATERIAL_CLAIM_UNKNOWN_REASON, MATERIAL_ORIGIN_UNKNOWN_REASON, MATERIAL_UNDISCLOSED_REASON, NON_PESTICIDE_PEST_CAUTION, PENDING_SOIL_CAUTION, R_CLAIM, R_CASTOR, R_PENDING, R_UNCLASSIFIED, R_UNREGISTERED_CLAIMED, type RuleId,
+  MATERIAL_CLAIM_UNKNOWN_REASON, MATERIAL_ORIGIN_UNKNOWN_REASON, MATERIAL_UNDISCLOSED_REASON, NON_PESTICIDE_PEST_CAUTION, NON_PESTICIDE_REPEL_CAUTION, MATERIAL_REPEL_UNVERIFIED_REASON, PENDING_SOIL_CAUTION, R_CLAIM, R_CASTOR, R_PENDING, R_UNCLASSIFIED, R_UNREGISTERED_CLAIMED, type RuleId,
 } from "./text";
 
 export type RuleOutcome = { rule: RuleId; verdict: VerdictKind; reason: string | null };
@@ -126,9 +126,13 @@ export const containsCastor = (v: Verdict): boolean => ingredientPhrases(v).some
 /** 消石灰・生石灰を含む（否定の記載は数えない） */
 export const containsSlakedLime = (v: Verdict): boolean => ingredientPhrases(v).some((t) => SLAKED_LIME_RE.test(t));
 
+/** 信頼できる出どころ: 由来が植物・食品か肥料の登録・届出あり、または国内メーカーを確認できる、または品質マークがある */
+export const hasTrustedSource = (m: MaterialAssessment): boolean =>
+  m.origin === "植物・食品由来" || m.origin === "肥料の登録・届出あり" || m.maker === "国内で確認できる" || m.qualityMark === "あり";
+
 /**
  * 農薬以外の資材の簡易基準。実在して有毒でなければ使用OK、使い方は「必ず守ること」で示す。
- * 使用NG（毒物・劇物／水生生物への強い注意／ひまし油かす／成分非公表／防除をうたっていないか不明／由来が不明）→ 使用OK
+ * 使用NG（毒物・劇物／水生生物への強い注意／ひまし油かす／成分非公表／うたい文句が不明／信頼できる出どころが無い／虫よけ等で国内メーカー・品質マークが無い）→ 使用OK
  */
 export function materialRuleOutcome(v: Verdict): RuleOutcome {
   const m = v.materialAssessment;
@@ -137,9 +141,12 @@ export function materialRuleOutcome(v: Verdict): RuleOutcome {
   if (containsCastor(v)) return ng(R_CASTOR);
   if (!m || m.disclosure === "非公表") return ng(MATERIAL_UNDISCLOSED_REASON);
   // 防除をうたっていないことを確認できないときは、農薬登録の無い防除資材のおそれがあるため使用NG
-  if (m.controlClaim === "不明") return ng(MATERIAL_CLAIM_UNKNOWN_REASON);
-  // 植物・食品由来でも国内の肥料の登録・届出でもないもの（成分のよく分からない海外製品など）は、有毒でないことを確かめられない
-  if (m.origin !== "植物・食品由来" && m.origin !== "肥料の登録・届出あり") return ng(MATERIAL_ORIGIN_UNKNOWN_REASON);
+  const claim = normalizeControlClaim(m.controlClaim);
+  if (claim === "不明") return ng(MATERIAL_CLAIM_UNKNOWN_REASON);
+  // 信頼できる出どころ（由来・国内メーカー・品質マークのどれか）が無いもの（成分のよく分からない海外製品など）は、有毒でないことを確かめられない
+  if (!hasTrustedSource(m)) return ng(MATERIAL_ORIGIN_UNKNOWN_REASON);
+  // 虫よけ・抗菌などをうたう資材は、国内メーカーか品質マークが必要（由来だけでは足りない）
+  if (claim === "虫よけ・抗菌などのみ" && m.maker !== "国内で確認できる" && m.qualityMark !== "あり") return ng(MATERIAL_REPEL_UNVERIFIED_REASON);
   return { rule: "permit", verdict: "許可", reason: null };
 }
 
@@ -172,7 +179,9 @@ function applyOverride(v: Verdict, o: Override): Verdict {
   return { ...base, summary: `判定基準により、条件付きOKとしています。${o.reason}。` };
 }
 
-const PEST_CAUTION_RE = /病害虫対策には使わない/;
+const PEST_CAUTION_RE = /病害虫対策には使わない|殺虫剤・殺菌剤ではありません/;
+
+const isRepelClaim = (v: Verdict): boolean => normalizeControlClaim(v.materialAssessment?.controlClaim) === "虫よけ・抗菌などのみ";
 
 type CautionNeed = { ok: (c: string) => boolean; text: string };
 const lacksAll = (list: string[], n: CautionNeed) => !list.some(n.ok);
@@ -207,14 +216,17 @@ function materialNeeds(v: Verdict): CautionNeed[] {
  */
 export function ensureMaterialCautions(v: Verdict): Verdict {
   if (!isUsable(v.verdict)) return v;
-  const base = v.keyCautions ?? [];
   const category = v.product.materialCategory;
+  // 虫よけ・抗菌などをうたう資材は先頭の注意が「殺虫剤・殺菌剤ではありません」になるため、「病害虫対策には使わない」系は重複させない
+  const base = isRepelClaim(v) && category === "農薬以外の資材" ? (v.keyCautions ?? []).filter((c) => !/病害虫対策には使わない/.test(c)) : (v.keyCautions ?? []);
   const frontText =
     category === "指定保留資材"
       ? PENDING_SOIL_CAUTION
-      : category === "農薬以外の資材" && v.product.useIntent === "病害虫対策"
-        ? NON_PESTICIDE_PEST_CAUTION
-        : null;
+      : category === "農薬以外の資材" && isRepelClaim(v)
+        ? NON_PESTICIDE_REPEL_CAUTION
+        : category === "農薬以外の資材" && v.product.useIntent === "病害虫対策"
+          ? NON_PESTICIDE_PEST_CAUTION
+          : null;
   const needs = materialNeeds(v);
   if (!frontText && needs.length === 0) return v;
 
@@ -238,7 +250,7 @@ export function ensureMaterialCautions(v: Verdict): Verdict {
   // 「病害虫対策には使わない」は先頭に並べる（AI が書いたものも）
   const ordered = frontText !== null ? [...kept.filter((c) => PEST_CAUTION_RE.test(c)), ...kept.filter((c) => !PEST_CAUTION_RE.test(c))] : kept;
   const result = [...front, ...ordered, ...back];
-  if (result.length === base.length && result.every((c, i) => c === base[i])) return v;
+  if (result.length === (v.keyCautions ?? []).length && result.every((c, i) => c === (v.keyCautions ?? [])[i])) return v;
   return { ...v, keyCautions: result };
 }
 

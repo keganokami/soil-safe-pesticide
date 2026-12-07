@@ -7,7 +7,7 @@ import { generateVerdicts } from "../src/application/generate-verdicts";
 import { parseRunResults, buildIssueReply } from "../src/application/issue-reply";
 import { parseRunConfig } from "../src/application/config";
 import { criteriaForPrompt } from "../src/application/research/criteria-prompt";
-import { classifyMaterial, CONTROL_CLAIM_TEXT_RE, isPendingPestRequest, resolveIntent } from "../src/domain/criteria/material";
+import { classifyMaterial, KILL_CLAIM_TEXT_RE, isPendingPestRequest, resolveIntent } from "../src/domain/criteria/material";
 import { decideVerdict, ensureMaterialCautions, materialRuleOutcome } from "../src/domain/criteria/policy";
 import {
   MATERIAL_DILUTION_CAUTIONS, MATERIAL_SOLID_CAUTIONS, PENDING_SOIL_CAUTION, R_CLAIM, R_PENDING, R_UNCLASSIFIED, R_UNREGISTERED_CLAIMED,
@@ -133,9 +133,9 @@ test("4: 木酢液で「通路の雑草対策」は病害虫対策側（使用NG
   const d = decideVerdict(null, setKind(mat("05"), "許可"), { crops: "通路の雑草対策" });
   assert.equal(d.verdict.verdict, "不可");
   assert.equal(d.override?.reason, R_PENDING);
-  assert.ok(CONTROL_CLAIM_TEXT_RE.test("草枯らしスプレー") && CONTROL_CLAIM_TEXT_RE.test("雑草ストップ"));
+  assert.ok(KILL_CLAIM_TEXT_RE.test("草枯らしスプレー") && KILL_CLAIM_TEXT_RE.test("除草ストップ"));
   const v = setCategory(mat("01"), "農薬以外の資材");
-  v.product.name = "雑草ストップ液";
+  v.product.name = "除草ストップ液";
   assert.equal(classifyMaterial(null, v).category, "防除をうたう未登録品");
 });
 
@@ -180,7 +180,7 @@ test("6: 区分が分からないものの理由は R_CLAIM ではなく「区�
   assert.ok(!d.verdict.reasons[0].includes("防除効果をうたっている"));
   // うたい文句があれば R_CLAIM
   const c = clone(v);
-  c.product.name = "虫よけスプレー";
+  c.product.name = "殺虫スプレー";
   assert.equal(decideVerdict(null, c).override?.reason, R_CLAIM);
   // 特定防除資材と申告しても成分が合わなければ認めない
   const s = setCategory(v, "特定防除資材");

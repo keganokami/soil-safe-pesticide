@@ -23,8 +23,15 @@ export const POISON_STATUSES = ["毒物・劇物に該当", "該当しない", "
 export type PoisonStatus = (typeof POISON_STATUSES)[number];
 export const AQUATIC_NOTICES = ["強い注意あり", "注意なし", "確認できず"] as const;
 export type AquaticNotice = (typeof AQUATIC_NOTICES)[number];
-export const CONTROL_CLAIMS = ["うたっている", "うたっていない", "不明"] as const;
+// うたい文句は2段階（第10版）。殺す・駆除する・成長を調整する効果は使用NG、殺す効果をうたわない虫よけ・抗菌などは条件付きで可
+export const CONTROL_CLAIMS = ["殺虫・殺菌などをうたう", "虫よけ・抗菌などのみ", "うたっていない", "不明"] as const;
 export type ControlClaim = (typeof CONTROL_CLAIMS)[number];
+/** 第9版までの値。読み込み時に「殺虫・殺菌などをうたう」（安全側）として扱う */
+export const LEGACY_CONTROL_CLAIM = "うたっている";
+export const MAKERS = ["国内で確認できる", "確認できない"] as const;
+export type Maker = (typeof MAKERS)[number];
+export const QUALITY_MARKS = ["あり", "なし"] as const;
+export type QualityMark = (typeof QUALITY_MARKS)[number];
 export const MATERIAL_TYPES = ["化学肥料", "有機肥料", "活力剤", "土壌改良材・用土", "その他"] as const;
 export type MaterialType = (typeof MATERIAL_TYPES)[number];
 
@@ -43,6 +50,10 @@ export type MaterialAssessment = {
   poisonous: PoisonStatus;
   aquaticNotice: AquaticNotice;
   controlClaim: ControlClaim;
+  /** 日本のメーカー・販売元の公式サイト、または国内の正規の販売が確認できるか（第10版。古いデータには無く、その場合は「確認できない」扱い） */
+  maker?: Maker;
+  /** 肥料の登録・届出の番号、有機JAS適合資材の表示など、品質を保証するマークの有無（第10版。古いデータには無く、その場合は「なし」扱い） */
+  qualityMark?: QualityMark;
   /** 根拠（成分表示・ラベルの文言・肥料の登録番号など） */
   detail: string;
 };
@@ -126,6 +137,12 @@ export const isOrigin = oneOf(ORIGINS);
 export const isDilution = oneOf(DILUTIONS);
 export const isPoisonStatus = oneOf(POISON_STATUSES);
 export const isAquaticNotice = oneOf(AQUATIC_NOTICES);
-export const isControlClaim = oneOf(CONTROL_CLAIMS);
+const isControlClaimValue = oneOf(CONTROL_CLAIMS);
+/** 第10版の4値、または第9版までの「うたっている」 */
+export const isControlClaim = (v: unknown): v is ControlClaim => isControlClaimValue(v) || v === LEGACY_CONTROL_CLAIM;
+/** 古い「うたっている」を「殺虫・殺菌などをうたう」にそろえる。不正な値は「不明」 */
+export const normalizeControlClaim = (v: unknown): ControlClaim => (v === LEGACY_CONTROL_CLAIM ? "殺虫・殺菌などをうたう" : isControlClaimValue(v) ? v : "不明");
+export const isMaker = oneOf(MAKERS);
+export const isQualityMark = oneOf(QUALITY_MARKS);
 export const isMaterialType = oneOf(MATERIAL_TYPES);
 export const isSeason = oneOf(SEASONS);
