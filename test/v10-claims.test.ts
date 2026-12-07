@@ -110,3 +110,15 @@ test("HB-101 相当: 植物由来・主な成分のみ公表・薄めて使う�
   const plain = decideVerdict(null, setKind(base(), "許可"));
   assert.ok(!(plain.verdict.keyCautions ?? []).includes(NON_PESTICIDE_REPEL_CAUTION));
 });
+
+test("第10版: 名前の「雑草を枯らす」系は未登録品。AIが未登録品としても虫よけのみなら農薬以外の資材", () => {
+  const base = clone(loadFixture("q-0000000101").verdict);
+  const named = (name: string) => { const v = clone(base); v.product.name = name; v.product.materialCategory = "農薬以外の資材"; return v; };
+  assert.equal(classifyMaterial(null, named("雑草ストップ液")).category, "防除をうたう未登録品");
+  assert.equal(classifyMaterial(null, named("草を枯らすお酢")).category, "防除をうたう未登録品");
+  assert.equal(classifyMaterial(null, named("防草シート")).category, "農薬以外の資材");
+  const repel = clone(base);
+  repel.product.materialCategory = "防除をうたう未登録品";
+  repel.materialAssessment = { ...repel.materialAssessment!, controlClaim: "虫よけ・抗菌などのみ" };
+  assert.equal(classifyMaterial(null, repel).category, "農薬以外の資材");
+});
