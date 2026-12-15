@@ -101,6 +101,7 @@ AI は WebSearch / WebFetch 以外のツールを使えず、空ディレクト�
 2. Settings → Pages → Source を **GitHub Actions** に設定
 3. Issues で `approved` と `上限` ラベルを作成（リクエスト受付を使う場合。`上限` は回数制限に当たったとき Actions が自動でも作る）
 4. Actions → 「判定JSONの生成」を手動実行して動作確認
+5. GitHub App「Mend Renovate」をこのリポジトリに入れる（ライブラリの自動更新と脆弱性の管理。設定は `renovate.json`、運用は [docs/OPERATIONS.md](docs/OPERATIONS.md) の12章）
 
 ## ローカル
 

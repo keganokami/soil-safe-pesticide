@@ -1,0 +1,73 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "依存ライブラリと GitHub Actions の自動更新。運用は docs/OPERATIONS.md の12章",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommitsDisabled"
+  ],
+  "timezone": "Asia/Tokyo",
+  "schedule": ["* 0-8 * * 6"],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 0,
+  "labels": ["依存関係の更新"],
+  "dependencyDashboard": {
+    "title": "依存関係の更新ダッシュボード（Renovate）"
+  },
+  "rangeStrategy": "bump",
+  "minimumReleaseAge": "3 days",
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["依存関係の更新", "脆弱性"],
+    "schedule": [],
+    "minimumReleaseAge": null,
+    "automerge": true
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 0-8 1 * *"],
+    "automerge": true
+  },
+  "packageRules": [
+    {
+      "description": "開発用ツールの小さな更新は、テストが通れば自動マージ",
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    },
+    {
+      "description": "GitHub Actions の小さな更新・ハッシュ固定は、テストが通れば自動マージ",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
+      "automerge": true
+    },
+    {
+      "description": "Next.js と eslint-config-next は版を揃える必要があるのでまとめる。サイト本体なので手動マージ",
+      "groupName": "Next.js",
+      "matchPackageNames": ["next", "eslint-config-next"],
+      "automerge": false
+    },
+    {
+      "description": "React 本体と型定義はまとめる。サイト本体なので手動マージ",
+      "groupName": "React",
+      "matchPackageNames": ["react", "react-dom", "@types/react", "@types/react-dom"],
+      "automerge": false
+    },
+    {
+      "description": "Tailwind CSS は本体と PostCSS プラグインをまとめる",
+      "groupName": "Tailwind CSS",
+      "matchPackageNames": ["tailwindcss", "@tailwindcss/postcss"]
+    },
+    {
+      "description": "Node の型定義は CI の Node（22）を超えない",
+      "matchPackageNames": ["@types/node"],
+      "allowedVersions": "<23"
+    },
+    {
+      "description": "メジャー更新は必ず手動で確認してからマージ",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    }
+  ]
+}
