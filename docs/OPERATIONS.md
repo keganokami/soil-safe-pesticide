@@ -41,6 +41,7 @@ GitHub Issue ─ Actions「判定リクエストの受付」が自動起動
 | 年1回（期限前） | GitHub トークン（フォーム用）の更新 | 7章 |
 | 年1回（期限前） | Claude Code トークンの更新 | 7章 |
 | 年1回 | 指定保留資材（木酢液など）の国の扱いの確認 | 10章 |
+| 週1回くらい | Renovate の更新PR（手動マージ分）の確認 | 12章 |
 
 「要確認」Issue の一覧:
 https://github.com/keganokami/soil-safe-pesticide/issues?q=is%3Aopen+label%3A要確認
@@ -223,6 +224,8 @@ npx -y @google/clasp@3 open-script    # エディタを開く
 | `対象外` | 農薬と無関係・不適切な入力として却下済み | Actions が自動で |
 | `上限` | 回数制限で保留中（Issue は開いたまま）。確認後に `approved` で再実行、または手で外す | Actions が自動で（ラベルが無ければ作る） |
 | `approved` | 付けると同じ内容で再判定（所有者が付けたときは回数制限の手動解除にもなる） | **管理者が手動で** |
+| `依存関係の更新` | Renovate が作った更新PR | Renovate が自動で |
+| `脆弱性` | 既知の脆弱性を直す更新PR（優先して確認） | Renovate が自動で |
 
 ---
 
@@ -288,3 +291,46 @@ npx -y @google/clasp@3 open-script    # エディタを開く
 - 取得に失敗したときや、判定データが空のときは、全件を「掲載終了」にしないよう同期を中止する（実行ログにエラーが残る）
 - `form-to-issue.gs` の `setup` は、送信トリガーだけを作り直す（同期のトリガーは消えない）
 - スプレッドシートの名前・列に場所の情報は入れない
+
+---
+
+## 12. ライブラリの自動更新と脆弱性の管理（Renovate）
+
+設定はリポジトリ直下の `renovate.json`。無料の GitHub App「Mend Renovate」が、ライブラリ（npm）と GitHub Actions の更新PRを自動で作る。
+
+### 12-1. 初回だけやること
+
+1. https://github.com/apps/renovate を開き、Install → 「Only select repositories」でこのリポジトリだけを選ぶ
+2. （推奨）Settings → Advanced Security（または Code security）で **Dependabot alerts を有効にする**。脆弱性の通知が届くようになる。Renovate は OSV（公開の脆弱性データベース）も見るので、無効でも脆弱性修正PRは作られる
+3. **Dependabot security updates は無効のまま**にする（Renovate と同じPRが二重にできるため）
+4. 数分後に「依存関係の更新ダッシュボード（Renovate）」という Issue が立てば動いている
+
+### 12-2. いつ・何が来るか
+
+| 種類 | いつ | マージ |
+|---|---|---|
+| 脆弱性の修正（`脆弱性` ラベル） | 見つかり次第すぐ | テストが通れば**自動** |
+| 開発用ツール（eslint・TypeScript・tsx・型定義・Tailwind など）のパッチ・マイナー更新 | 毎週土曜 0〜9時 | テストが通れば**自動** |
+| GitHub Actions のパッチ・マイナー更新、ハッシュ固定 | 毎週土曜 0〜9時 | テストが通れば**自動** |
+| lockfile の更新（間接的に使っているライブラリの更新） | 毎月1日 0〜9時 | テストが通れば**自動** |
+| Next.js・React・cheerio の更新、すべてのメジャー更新 | 毎週土曜 0〜9時 | **手動**（12-3） |
+
+- 公開から3日たっていない版は使わない（乗っ取られた版をすぐ取り込まないため）。脆弱性の修正は待たない
+- 自動マージは「テスト」ワークフロー（テスト・lint・ビルド）が緑のときだけ。赤なら PR が開いたまま残る
+- main に入るとふつうの push と同じく GitHub Pages に自動デプロイされる
+- 同時に開くPRは5本まで。残りはダッシュボード Issue に一覧が出て、チェックを入れるとすぐ作られる
+
+### 12-3. 手動マージのPRの確認のしかた
+
+1. PR の「テスト」が緑か確認する（赤なら 12-4）
+2. PR 本文の Release Notes で、破壊的変更（Breaking changes）が無いか見る
+3. 心配なときはローカルで確かめる: `gh pr checkout <番号>` → `npm ci` → `export NODE_OPTIONS=` → `npm test` → `npm run dev` で画面を見る
+4. 問題なければ PR を Squash merge する
+
+### 12-4. うまくいかないとき
+
+- **テストが赤**: その版で何かが壊れている。直せないときは PR をそのまま閉じる（Renovate は同じ版のPRを作り直さない。次の版が出たらまた来る）
+- **特定の版を当面見送りたい**: PR を閉じるか、`renovate.json` の `packageRules` に `"allowedVersions"` を足す
+- **PR がコンフリクト**: PR 本文のチェックボックス「rebase/retry」に印を付けると作り直される
+- 動作の記録は https://developer.mend.io/ の「Renovate」→ このリポジトリで見られる
+
