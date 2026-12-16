@@ -34,6 +34,15 @@ test("GAS の質問の見出し（Q）・関数名は変えない", () => {
   for (const fn of ["function setup()", "function updateForm()", "function onFormSubmit(e)", "function applyTexts_(form)"]) assert.ok(gasText().includes(fn), fn);
 });
 
+test("フォームと Issue テンプレートは、内容が公開されることと個人情報を書かない注意を示す", () => {
+  assert.ok(gasText().includes("インターネット上（GitHub）に公開されます"));
+  assert.ok(gasText().includes("個人が分かることは書かないでください"));
+  assert.ok(gasHelp("crops").includes("名前や連絡先は書かないでください"));
+  const t = read(".github/ISSUE_TEMPLATE/request.yml");
+  assert.ok(t.includes("このIssueの内容（添付した写真を含む）は公開されます"));
+  assert.ok(t.includes("個人が分かることは書かないでください"));
+});
+
 test("form-to-issue.gs の setup は、他のトリガー（シート同期）を消さない", () => {
   assert.ok(!/getProjectTriggers\(\)\.forEach/.test(gasText()));
 });
