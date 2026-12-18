@@ -25,14 +25,14 @@ export function parseRunResults(raw: unknown): RunResult[] {
   );
 }
 
-/** 対象外・NGワードなど、入力内容を Issue に残したくない場合の返信（入力は引用しない） */
+/** 対象外・NGワード・個人情報など、入力内容を Issue に残したくない場合の返信（入力は引用しない） */
 const BLOCKED_BODY =
   "このリクエストは受け付けられませんでした。\n\nこのサービスは、日本で販売されている**農薬・園芸資材（活力剤・肥料など）の商品名**の判定専用です。";
 
 export function buildIssueReply(i: ReplyInput): { outcome: ReplyOutcome; body: string } {
   const { query, siteUrl } = i;
   // 不適切な入力は、回数制限より先に扱う（制限中でも題名・本文を消してロックするため）
-  if (!query && i.rejectKind === "ng_word") return { outcome: "blocked", body: BLOCKED_BODY };
+  if (!query && (i.rejectKind === "ng_word" || i.rejectKind === "personal_info")) return { outcome: "blocked", body: BLOCKED_BODY };
   if (i.limitReason) {
     return {
       outcome: "limited",
@@ -78,7 +78,7 @@ export function buildIssueReply(i: ReplyInput): { outcome: ReplyOutcome; body: s
     };
   }
   if (r.status === "rejected") {
-    if (r.rejectKind === "off_topic" || r.rejectKind === "ng_word") return { outcome: "blocked", body: BLOCKED_BODY };
+    if (r.rejectKind === "off_topic" || r.rejectKind === "ng_word" || r.rejectKind === "personal_info") return { outcome: "blocked", body: BLOCKED_BODY };
     return {
       outcome: "rejected",
       body: `「${query}」は判定の対象外と判断しました（${r.message ?? "農薬・園芸資材の商品名として確認できませんでした"}）。サイトには掲載しません。\n\nこのサービスは、日本で販売されている**農薬・園芸資材（活力剤・肥料など）の商品名**の判定専用です。正しい商品名がわかる場合は（農薬なら、ラベルの登録番号も添えて）、フォームからもう一度リクエストしてください。`,

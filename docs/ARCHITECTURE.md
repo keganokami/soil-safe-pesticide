@@ -24,6 +24,7 @@ src/
     registration.ts  農薬登録情報の型、normalizeName、isReadyToUseSpray、isDilutedProduct
     plot.ts          区画の仕様
     text.ts          cleanText、isSafeUrl、findNgWord、toKatakana
+    personal.ts      個人情報らしい文字列（メール・電話・郵便番号・部屋番号）の検出と伏せ字。gas/form-to-issue.gs と同じ規則
     guards.ts        型ガード（isObj / isStr / isStrArr / isPositiveInt）
     request.ts       リクエストの契約: 項目名・ラベル・受付コメント・商品名検査・Issue本文の取り込み・回数制限
     published.ts     公開JSONの契約: IndexEntry / VerdictFile・ID_RE・検査関数・isFreshVerdict・toIndexEntry

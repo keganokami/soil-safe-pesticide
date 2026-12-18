@@ -1,5 +1,6 @@
 // 判定リクエスト（Issue / フォーム / products.txt）の契約と入力検査
 import { normalizeName } from "./registration";
+import { findPersonalInfo, maskPersonalInfo } from "./personal";
 import { cleanText, findNgWord } from "./text";
 
 export const REQUEST_FIELDS = {
@@ -28,9 +29,10 @@ export const BLOCKED_TITLE = "対象外のリクエスト";
 
 export type ProductLine = { name: string; reg?: string };
 export type RequestInfo = { name: string; reg?: string; maker?: string; crops?: string; issue?: number };
-export type RejectKind = "invalid_input" | "ng_word" | "off_topic" | "output_gate" | "unidentified";
+// personal_info: 商品名に連絡先などの個人情報らしい文字列がある（ng_word と同じく、受付票の題名・本文を消してロックする）
+export type RejectKind = "invalid_input" | "ng_word" | "personal_info" | "off_topic" | "output_gate" | "unidentified";
 
-export type NameCheck = { ok: true; name: string } | { ok: false; reason: string; kind: "invalid_input" | "ng_word" };
+export type NameCheck = { ok: true; name: string } | { ok: false; reason: string; kind: "invalid_input" | "ng_word" | "personal_info" };
 
 const TITLE_PREFIX_RE = new RegExp(`^${TITLE_WORD}[:：]\\s*`);
 
@@ -42,6 +44,8 @@ export function checkProductName(raw: unknown): NameCheck {
   if (/[<>]/.test(normalized)) return invalid("HTMLや記号 < > は入力できません"); // 全角＜＞も NFKC で検出される
   const name = cleanText(normalized, 200);
   if (!name) return invalid("商品名が空です");
+  // 記号の検査より先に見る（メールアドレスの @ なども、受付票から消す扱いにするため）
+  if (findPersonalInfo(name)) return { ok: false, reason: "連絡先などの個人情報らしい内容が含まれています", kind: "personal_info" };
   if (name.length > 60) return invalid("商品名が長すぎます（60文字以内）");
   if (/https?:|www\.|\.(com|net|org|jp|io|xyz|ru|cn)\b/i.test(name)) return invalid("URLは入力できません");
   if (/@|[<>{}[\]`$\\|;&]/.test(name)) return invalid("使用できない記号が含まれています");
@@ -63,8 +67,9 @@ export function parseIssueSections(body: string): Record<string, string> {
 }
 
 export type IssueIntake =
-  | { ok: true; info: RequestInfo & { issue: number } }
-  | { ok: false; reason: string; kind: "invalid_input" | "ng_word" };
+  // masked: 個人情報らしい文字列を伏せ字にした（受付票の題名・本文を伏せ字の版に書き換える）
+  | { ok: true; info: RequestInfo & { issue: number }; masked: boolean }
+  | { ok: false; reason: string; kind: "invalid_input" | "ng_word" | "personal_info" };
 
 // 複数行項目: 画像リンク・URL を除き、長さ制限
 const multi = (s: string, n: number): string =>
@@ -83,8 +88,13 @@ export function intakeIssue(input: { body: string; title: string; issue: number 
   if (!checked.ok) return checked;
 
   const reg = cleanText(get(REQUEST_FIELDS.reg), 20).replace(/\D/g, "").slice(0, 6);
-  const maker = cleanText(get(REQUEST_FIELDS.maker), 60).replace(/[\r\n]/g, " ");
-  const crops = multi(get(REQUEST_FIELDS.crops), 200);
+  const rawMaker = cleanText(get(REQUEST_FIELDS.maker), 60).replace(/[\r\n]/g, " ");
+  const rawCrops = multi(get(REQUEST_FIELDS.crops), 200);
+  // 連絡先などは伏せ字にしてから保存・AI に渡す（公開のリポジトリと判定文に残さない）
+  const maker = maskPersonalInfo(rawMaker);
+  const crops = maskPersonalInfo(rawCrops);
+  // 受付票のほかの欄（写真の説明など）や題名にあるものも、受付票の書き換えで消す
+  const masked = maker !== rawMaker || crops !== rawCrops || findPersonalInfo(body) !== null || findPersonalInfo(title) !== null;
   if (findNgWord([maker, crops].join(" "), "input")) return { ok: false, reason: "不適切な語句が含まれています", kind: "ng_word" };
 
   // キーの順序は name, reg, maker, crops, issue（空の値は省く）
@@ -93,7 +103,21 @@ export function intakeIssue(input: { body: string; title: string; issue: number 
   if (maker) info.maker = maker;
   if (crops) info.crops = crops;
   info.issue = issue;
-  return { ok: true, info: { ...info, issue } };
+  return { ok: true, info: { ...info, issue }, masked };
+}
+
+/** 受付票（Issue）を書き換えるときの題名と本文（Issue テンプレート・フォームと同じ形。写真の欄は空にする） */
+export function issueTextOf(info: RequestInfo): { title: string; body: string } {
+  const field = (label: string, v?: string) => `### ${label}\n\n${v || "_No response_"}\n`;
+  const body = [
+    field(REQUEST_FIELDS.name, info.name),
+    field(REQUEST_FIELDS.reg, info.reg),
+    field(REQUEST_FIELDS.maker, info.maker),
+    field(REQUEST_FIELDS.crops, info.crops),
+    field("ラベル写真", ""),
+    "<!-- 個人情報らしい内容を伏せ字にして書き換えました -->",
+  ].join("\n");
+  return { title: `${TITLE_PREFIX}${info.name}`, body };
 }
 
 /** data/products.txt の各行（"商品名,登録番号"。# 以降はコメント） */

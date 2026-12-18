@@ -107,6 +107,31 @@ function updateForm() {
   Logger.log("フォームの文言を更新しました: " + form.getPublishedUrl());
 }
 
+// 個人情報らしい文字列（メールアドレス・電話番号・郵便番号・部屋番号）の検出と伏せ字。
+// src/domain/personal.ts と同じ規則（test/personal.test.ts で一致を確認する）。名前は形が決まらないため検出しない
+const PERSONAL_MASK = "（伏せ字）";
+const PERSONAL_D = "[0-9０-９]";
+const PERSONAL_SEP = "[-‐‑–—−ー－ｰ \\u3000()（）]";
+const personalDigits_ = (s) => (s.match(/[0-9０-９]/g) || []).length;
+const PERSONAL_RULES = [
+  { re: () => /[A-Za-z0-9Ａ-Ｚａ-ｚ０-９._%+\-．＿]+\s*[@＠]\s*[A-Za-z0-9Ａ-Ｚａ-ｚ０-９\-]+(?:[.．][A-Za-z0-9Ａ-Ｚａ-ｚ０-９\-]+)+/g },
+  {
+    re: () => new RegExp(`(?<![0-9０-９A-Za-z_./=#-])(?:[+＋]81${PERSONAL_SEP}?|[0０])${PERSONAL_D}(?:${PERSONAL_SEP}?${PERSONAL_D}){7,10}(?![0-9０-９])`, "g"),
+    accept: (m) => {
+      const n = /^[+＋]81/.test(m) ? personalDigits_(m) - 2 + 1 : personalDigits_(m);
+      return n === 10 || n === 11;
+    },
+  },
+  { re: () => new RegExp(`(?:〒|郵便番号\\s*[:：]?)\\s*${PERSONAL_D}{3}${PERSONAL_SEP}?${PERSONAL_D}{4}(?![0-9０-９])`, "g") },
+  { re: () => new RegExp(`${PERSONAL_D}{1,5}\\s*号(?:室|棟)|部屋番号\\s*[:：は]?\\s*${PERSONAL_D}{1,5}`, "g") },
+];
+function hasPersonal_(s) {
+  return PERSONAL_RULES.some((r) => [...String(s || "").matchAll(r.re())].some((m) => !r.accept || r.accept(m[0])));
+}
+function maskPersonal_(s) {
+  return PERSONAL_RULES.reduce((t, r) => t.replace(r.re(), (m) => (!r.accept || r.accept(m) ? PERSONAL_MASK : m)), String(s || ""));
+}
+
 /** フォーム送信時: 回答を検査して Issue を作る */
 function onFormSubmit(e) {
   const answers = {};
@@ -124,6 +149,8 @@ function onFormSubmit(e) {
 
   const name = clean(answers[Q.name], 60);
   if (!name) return;
+  // 商品名の欄に連絡先などがあるものは、受付票を作らない（公開しない）
+  if (hasPersonal_(name)) return console.warn("商品名に個人情報らしい内容があるため Issue を作成しません");
 
   // 回数制限（全体のみ。メールアドレスは収集しないため人単位の制限は無い）。詳細な入力チェックは Actions 側のゲートで行う
   const props = PropertiesService.getScriptProperties();
@@ -143,8 +170,8 @@ function onFormSubmit(e) {
   const body = [
     field(Q.name, name),
     field(Q.reg, clean(answers[Q.reg], 10).replace(/[^0-9０-９]/g, "")),
-    field(Q.maker, clean(answers[Q.maker], 60)),
-    field(Q.crops, clean(answers[Q.crops], 200)),
+    field(Q.maker, maskPersonal_(clean(answers[Q.maker], 60))),
+    field(Q.crops, maskPersonal_(clean(answers[Q.crops], 200))),
     field("ラベル写真", ""),
     "<!-- Googleフォームから自動作成 -->",
   ].join("\n");

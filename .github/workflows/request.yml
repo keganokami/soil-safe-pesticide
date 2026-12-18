@@ -74,6 +74,17 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: npx tsx scripts/add-request.mts
 
+      # 連絡先などの個人情報らしい内容は、伏せ字にした題名・本文に書き換える（GITHUB_TOKEN の編集では再実行されない）
+      - name: 受付票の個人情報を伏せ字にする
+        if: steps.add.outputs.masked == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          TITLE=$(node -e "process.stdout.write(require('./masked-issue.json').title)")
+          node -e "process.stdout.write(require('./masked-issue.json').body)" > "$RUNNER_TEMP/masked-body.md"
+          gh issue edit "$ISSUE" -R "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/masked-body.md"
+
       - name: 受付コメント
         if: steps.limit.outputs.reason == '' && steps.add.outputs.query != ''
         env:

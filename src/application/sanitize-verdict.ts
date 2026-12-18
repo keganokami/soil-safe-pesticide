@@ -1,5 +1,6 @@
 // 出力ゲート: AI が出力した判定（信頼できない入力）を検査・無害化する。
 import { isObj, isStr, isStrArr } from "../domain/guards";
+import { maskPersonalDeep } from "../domain/personal";
 import { cleanText, findNgWord, isSafeUrl } from "../domain/text";
 import {
   RISK_AXIS_KEYS, isAgentKind, isAquaticNotice, isMaker, isQualityMark, normalizeControlClaim, isDilution, isDisclosure, isLabelWarning, isLevel, isMaterialCategory,
@@ -124,5 +125,6 @@ export function sanitizeVerdict(raw: unknown, mode: SanitizeMode): SanitizeResul
   // ラベルの水産動植物注意の区分。不正・欠落は、生成直後なら「確認できず」、公開前の再検査なら付けない
   if (isLabelWarning(aqRaw.labelWarning)) out.soilAssessment.aquaticRiskOnSpill.labelWarning = aqRaw.labelWarning;
   else if (mode === "generated") out.soilAssessment.aquaticRiskOnSpill.labelWarning = "確認できず";
-  return { ok: true, verdict: finalizeSeasons(out) };
+  // 判定文に連絡先などの個人情報らしい文字列があれば伏せ字にする（リクエストの文面を引用した場合など）
+  return { ok: true, verdict: finalizeSeasons(maskPersonalDeep(out)) };
 }

@@ -45,3 +45,6 @@ reply.md
 
 # Apps Script (clasp)
 gas/.clasp.json
+
+# 入力ゲートが書き出す受付票の書き換え用（Actions の中だけで使う）
+masked-issue.json
