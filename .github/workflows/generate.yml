@@ -44,7 +44,7 @@ jobs:
           ONLY: ${{ inputs.only }}
           FORCE: ${{ inputs.force && 'true' || '' }}
           MAX_PER_RUN: ${{ inputs.max_per_run || '10' }}
-          STALE_DAYS: "90"
+          STALE_DAYS: "3650" # 時間がたっただけでは作り直さない（基準の版が上がったときと、手動の force では作り直す）
         run: npm run generate
       - name: コミット
         run: |

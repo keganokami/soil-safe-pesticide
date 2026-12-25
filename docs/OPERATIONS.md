@@ -25,7 +25,7 @@ GitHub Issue ─ Actions「判定リクエストの受付」が自動起動
    ├ 候補が複数 ……「要確認」ラベルで保留  ← ★ 管理者の対応が必要（2章）
    └ 失敗 ……………「要確認」ラベルで保留  ← ★ 管理者の対応が必要（5章）
 
-毎週月曜 3:00 ─ Actions「判定JSONの生成」が未判定・90日以上前の判定を最大10件作り直す
+毎週月曜 3:00 ─ Actions「判定JSONの生成」が未判定の商品と、古い判定基準の判定を最大10件処理する
 ```
 
 利用者は Issue を見られないので、結果は「数分後にサイトで商品名を検索」してもらう運用です。
@@ -121,7 +121,8 @@ AIの対象判定ゲート（②）が誤って弾いたケース。
    - Issue からのリクエスト処理は強制の再実行をしない（すでに最新の判定があれば「すでにあります」と返信する）
 3. 数分〜十数分で再生成・デプロイされる
 
-すべての判定は 90 日たつと週次の処理で自動的に作り直されます（`generate.yml` の `STALE_DAYS`）。
+一度出した判定は、時間がたっただけでは作り直しません（`generate.yml` の `STALE_DAYS` を上限の 3650 日にしている）。判定が変わるのは基準を変えたときがほとんどで、同じ基準で作り直すと AI の答えの揺れで結果が変わるおそれがあるためです。
+自動で作り直すのは、判定基準の版を上げたときだけです。農薬の登録内容（使える作物・回数など）の変更は自動では反映されないので、気づいた商品は上の手順で作り直してください。
 
 ### 4-3. 商品を手動で追加する（リクエストを待たずに載せる）
 
@@ -159,7 +160,7 @@ git commit -m "掲載取り下げ: 住化スミチオン乳剤" && git push
 | フォームの説明文・ヘルプ文 | `gas/form-to-issue.gs` の `TEXT` | 5-1 |
 | フォームの1日の受付上限（全体） | `gas/form-to-issue.gs` の `DAILY_LIMIT`（既定30） | 5-1 の push のみ |
 | GitHub 側の回数制限 | `.github/workflows/request.yml` の `PER_USER_PER_DAY`（3）・`TOTAL_PER_DAY`（30）・`RUNS_PER_ISSUE`（1つのIssueで判定できる回数。3） | push |
-| 週次の生成件数・作り直し間隔 | `.github/workflows/generate.yml` の `MAX_PER_RUN`（10）・`STALE_DAYS`（90） | push |
+| 週次の生成件数・作り直し間隔 | `.github/workflows/generate.yml` の `MAX_PER_RUN`（10）・`STALE_DAYS`（3650 = 時間では作り直さない） | push |
 | 週次の実行日時 | `generate.yml` の `cron`（UTC表記。`0 18 * * 0` = 月曜3:00 JST） | push |
 | 判定基準 | `src/domain/criteria/text.ts`（文章）と `src/domain/criteria/policy.ts`（プログラムの確認）。変えたら `version.ts` の版を上げる | push 後、版が上がると週次処理が古い判定を順に作り直す。急ぐ商品は 4-2 |
 | 調査方針（プロンプト） | `src/application/research/verdict-prompt.ts` `criteria-prompt.ts` | push 後、4-2 で必要な商品を作り直す |
