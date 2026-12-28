@@ -7,7 +7,12 @@ export interface RegistrationRepository {
   getDetail(registrationNumber: string): Promise<PesticideDetail>;
 }
 
-export type AgentRequest = { system: string; prompt: string; schema: object; model: string; maxTurns: number };
+/** AI の考える深さ。低すぎると検索せず記憶だけで答えることがある（docs/OPERATIONS.md 9章） */
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+export type Effort = (typeof EFFORTS)[number];
+
+/** effort を省くとモデルの既定値になる */
+export type AgentRequest = { system: string; prompt: string; schema: object; model: string; effort?: Effort; maxTurns: number };
 
 /** structured_output を返す（信頼できない出力。呼び出し側で検査する） */
 export interface AgentRunner {

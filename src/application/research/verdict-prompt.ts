@@ -1,7 +1,7 @@
 import { isReadyToUseSpray, type PesticideDetail } from "../../domain/registration";
 import type { RequestInfo } from "../../domain/request";
 import { cleanText } from "../../domain/text";
-import type { AgentRequest } from "../ports";
+import type { AgentRequest, Effort } from "../ports";
 import { VERDICT_JSON_SCHEMA } from "./verdict-schema";
 import { criteriaForPrompt } from "./criteria-prompt";
 
@@ -84,12 +84,13 @@ ${lines.join("\n")}
 作物・困りごとの記載から、利用者が使いたい目的（product.useIntent）を決めること。記載が無ければ「読み取れない」。`;
 }
 
-export function buildVerdictRequest(i: { query: string; detail: PesticideDetail | null; req?: RequestInfo; model: string }): AgentRequest {
+export function buildVerdictRequest(i: { query: string; detail: PesticideDetail | null; req?: RequestInfo; model: string; effort?: Effort }): AgentRequest {
   return {
     prompt: withRequestNote(buildUserMessage(i.query, i.detail), i.req),
     system: SYSTEM_PROMPT,
     schema: VERDICT_JSON_SCHEMA,
     model: i.model,
+    ...(i.effort ? { effort: i.effort } : {}),
     maxTurns: 40,
   };
 }

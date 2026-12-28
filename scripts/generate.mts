@@ -12,6 +12,7 @@
  *   ONLY          指定した商品名だけを強制的に生成（カンマ区切り）
  *   RESULT_FILE   生成結果を JSON で書き出す先（Issue への返信用）
  *   CLAUDE_MODEL  判定モデル（既定 claude-opus-5-5）
+ *   CLAUDE_EFFORT 判定モデルの考える深さ（low〜max、既定 medium。low は検索せずに答えることがあるので使わない）
  *   GATE_MODEL    対象判定ゲートのモデル（既定 claude-haiku-5-5）
  */
 import { mkdtemp, writeFile } from "node:fs/promises";
@@ -36,7 +37,7 @@ async function main() {
   const { results, generated, failed } = await generateVerdicts(
     {
       registrations: createFamicRepository(),
-      agent: createClaudeCliRunner({ cwd: workdir, timeoutMs: TIMEOUT_MS }),
+      agent: createClaudeCliRunner({ cwd: workdir, timeoutMs: TIMEOUT_MS, onUsage: (line) => log.progress(line) }),
       store: createFsVerdictStore({
         verdictDir: path.join(root, "public/data/verdicts"),
         indexFile: path.join(root, "public/data/index.json"),

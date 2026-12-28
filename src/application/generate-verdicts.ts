@@ -130,7 +130,7 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
       }
 
       log.progress(`▶ ${e.query} (${id}) を判定中…`);
-      const raw = await agent.run(buildVerdictRequest({ query: e.query, detail, req: e.req, model: config.model }));
+      const raw = await agent.run(buildVerdictRequest({ query: e.query, detail, req: e.req, model: config.model, effort: config.effort }));
 
       // ③ 出力ゲート
       let checked = sanitizeVerdict(raw, "generated");
@@ -158,7 +158,7 @@ export async function generateVerdicts(deps: GenerateDeps, config: RunConfig): P
             push({ ...skippedResult(prev2, e.req?.crops), id });
             continue;
           }
-          checked = sanitizeVerdict(await agent.run(buildVerdictRequest({ query: e.query, detail, req: e.req, model: config.model })), "generated");
+          checked = sanitizeVerdict(await agent.run(buildVerdictRequest({ query: e.query, detail, req: e.req, model: config.model, effort: config.effort })), "generated");
           if (!checked.ok) {
             log.report(`- 🚫 ${e.query} (${id}): 出力ゲートで除外（${checked.reason}）`);
             push({ status: "rejected", message: "判定結果が公開基準を満たしませんでした", rejectKind: "output_gate" });

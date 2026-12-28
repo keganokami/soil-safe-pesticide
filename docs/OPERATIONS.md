@@ -246,7 +246,11 @@ npx -y @google/clasp@3 open-script    # エディタを開く
 
 - GitHub（Pages・Actions）: 公開リポジトリなので無料
 - Google フォーム・Apps Script: 無料
-- Claude: Max プランの利用枠を消費（API 従量課金なし）。目安は1件あたり数分の Opus 利用。
+- Claude: Max / Pro プランの利用枠を消費（API 従量課金なし）。1件あたり1〜2分。使用量は Actions のログに「使用量: …」の行で出る（金額は API 料金に換算した目安で、請求額ではない）
+- 使用量を抑えるしくみ（`src/infrastructure/claude-cli.ts`）: Claude Code 本体の説明と使わない道具の定義を読ませない。考える深さ（Effort）は `medium` に固定
+- モデルや Effort を変えるときの注意（2026-12-28 に実測）:
+  - 判定モデルの Effort を `low` にしない。Opus 5.5 は検索を一度もせずに記憶だけで答え、見ていないページを出典に書いた（1商品で確認）
+  - 判定モデルを Haiku にしない。費用は約1/10だが、成分の半減期を取り違えて区分を誤り、一般名の資材（骨粉入り油かすなど）を特定できなかった（8商品で比較）。入口の対象判定は Haiku のままでよい
   リクエストが急増したら `TOTAL_PER_DAY`・`DAILY_LIMIT`・`MAX_PER_RUN` を下げる
 
 ---

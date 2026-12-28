@@ -15,6 +15,12 @@ test("STALE_DAYS", () => {
   assert.throws(() => parseRunConfig({ STALE_DAYS: "3651" }));
 });
 
+test("CLAUDE_EFFORT", () => {
+  assert.equal(parseRunConfig({}).effort, "medium");
+  assert.equal(parseRunConfig({ CLAUDE_EFFORT: "high" }).effort, "high");
+  assert.throws(() => parseRunConfig({ CLAUDE_EFFORT: "hard" }), /CLAUDE_EFFORT/);
+});
+
 test("FORCE", () => {
   assert.equal(parseRunConfig({ FORCE: "true" }).force, true);
   assert.equal(parseRunConfig({ FORCE: "1" }).force, true);
